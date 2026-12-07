@@ -79,11 +79,42 @@ def default_height(scene, size=None, style=None):
     return round(h * ROOM_STYLES[style or scene.ps.room_style].get('tall', 1.0), 1)
 
 
-def room_dims(scene):
+def room_box(scene):
+    """四面墙内面的位置（米）：x0 西墙、x1 东墙、y0 前墙（相机身后）、y1 后墙。主体在原点。
+    2026-12-06 用户：“整个房子前后左右的墙应该可以移动，跟窗户一样”——拖过的墙记在 room_wall_e/w/n/s（离原点的距离），
+    0 = 没拖过，按大小预设。换大小时四个值清零。"""
     _, w, d, h, front = ROOM_SIZES[scene.ps.room_size]
+    s = scene.ps
+    e = s.room_wall_e if s.room_wall_e > 0 else w / 2
+    wst = s.room_wall_w if s.room_wall_w > 0 else w / 2
+    n = s.room_wall_n if s.room_wall_n > 0 else d - front
+    so = s.room_wall_s if s.room_wall_s > 0 else front
+    return -wst, e, -so, n
+
+
+def room_dims(scene):
+    x0, x1, y0, y1 = room_box(scene)
     h = scene.ps.room_height if scene.ps.room_height > 0 else default_height(scene)
-    back = d - front
-    return w, d, h, front, back
+    return x1 - x0, y1 - y0, h, -y0, y1
+
+
+def window_world(scene, box=None):
+    """记下每扇窗在世界里的位置（挪墙前调用），挪完墙后用 keep_windows 还原：别的墙上的窗户不跟着跑。"""
+    out = []
+    for wnd in S.roots(scene, 'WINDOW'):
+        o, ax, n, L = _wall_frame(scene, wnd.ps.wall, box)
+        out.append((wnd.name, (o + ax * wnd.ps.along).copy()))
+    return out
+
+
+def keep_windows(scene, saved):
+    with S.Lock():
+        for name, P in saved:
+            wnd = bpy.data.objects.get(name)
+            if wnd is None:
+                continue
+            o, ax, n, L = _wall_frame(scene, wnd.ps.wall)
+            wnd.ps.along = (P - o).dot(ax)
 
 
 # ───────────── 材质 ─────────────
@@ -245,26 +276,47 @@ def flat_material(key, color, rough=0.5, metal=0.0):
     return m
 
 
+GLASS_VER = 2
+
+
 def glass_material():
-    """窗玻璃：透明 + 菲涅尔反光（不用透射玻璃：Cycles 关了焦散时日光会被挡住）。"""
+    """窗玻璃：薄玻璃（平板玻璃两面平行，光线穿过后方向不变，所以不用折射 BSDF，也就不需要焦散）。
+    每个面 = 菲涅尔反光 + 其余透过（带一点浮法玻璃的淡绿吸收）。
+    菲涅尔用 Schlick 公式按 |cos| 算，正反两面一样：不能用 Fresnel 节点——它在背面按“从玻璃里往外射”算，
+    入射角超过约 42° 就全反射，斜射进来的日光会在出射面被整块挡回去、从屋里斜看窗户像镜子（2026-12-06 修）。
+    8 mm 厚的两个面合起来：正入射反射约 8%、透过约 90%，斜射时反光按菲涅尔增强，和真实单层玻璃一致。"""
     m = bpy.data.materials.get('PS room glass')
-    if m:
+    if m and m.get('ps_glass_ver') == GLASS_VER:
         return m
-    m = bpy.data.materials.new('PS room glass')
+    if m is None:
+        m = bpy.data.materials.new('PS room glass')
     nt = S._nodes(m)
     N, L = nt.nodes, nt.links
+    for n in list(N):
+        N.remove(n)
     out = N.new('ShaderNodeOutputMaterial')
     tr = N.new('ShaderNodeBsdfTransparent')
+    tr.inputs['Color'].default_value = (0.988, 0.996, 0.992, 1.0)   # 每面约 0.5–1% 吸收，偏一点点绿（浮法玻璃）
     gl = N.new('ShaderNodeBsdfGlossy')
-    gl.inputs['Roughness'].default_value = 0.02
-    fr = N.new('ShaderNodeFresnel')
-    fr.inputs['IOR'].default_value = 1.5
+    gl.inputs['Roughness'].default_value = 0.004
+    geo = N.new('ShaderNodeNewGeometry')
+    dot = N.new('ShaderNodeVectorMath'); dot.operation = 'DOT_PRODUCT'
+    L.new(geo.outputs['Normal'], dot.inputs[0]); L.new(geo.outputs['Incoming'], dot.inputs[1])
+    ab = N.new('ShaderNodeMath'); ab.operation = 'ABSOLUTE'; L.new(dot.outputs['Value'], ab.inputs[0])
+    om = N.new('ShaderNodeMath'); om.operation = 'SUBTRACT'; om.inputs[0].default_value = 1.0
+    L.new(ab.outputs[0], om.inputs[1])
+    pw = N.new('ShaderNodeMath'); pw.operation = 'POWER'; pw.inputs[1].default_value = 5.0
+    L.new(om.outputs[0], pw.inputs[0])
+    fr = N.new('ShaderNodeMath'); fr.operation = 'MULTIPLY_ADD'      # F = F0 + (1 − F0)·(1 − |cos|)^5，F0 = 0.04（n = 1.52）
+    fr.inputs[1].default_value = 0.96; fr.inputs[2].default_value = 0.04
+    L.new(pw.outputs[0], fr.inputs[0])
     mix = N.new('ShaderNodeMixShader')
     L.new(fr.outputs[0], mix.inputs[0])
     L.new(tr.outputs[0], mix.inputs[1])
     L.new(gl.outputs[0], mix.inputs[2])
     L.new(mix.outputs[0], out.inputs[0])
     m.diffuse_color = (0.6, 0.75, 0.85, 0.25)
+    m['ps_glass_ver'] = GLASS_VER
     try:
         m.surface_render_method = 'BLENDED'
     except Exception:
@@ -303,7 +355,9 @@ def build_room(scene):
     s = scene.ps
     st = ROOM_STYLES[s.room_style]
     w, d, h, front, back = room_dims(scene)
-    x0, x1, y0, y1 = -w / 2, w / 2, -front, back
+    x0, x1, y0, y1 = room_box(scene)
+    cx = (x0 + x1) / 2
+    scene['ps_room_box'] = [x0, x1, y0, y1]
     t = T_WALL
     mats_wall = pbr_material('wall', st['wall'])
     cut = cutters_collection(scene)
@@ -324,7 +378,8 @@ def build_room(scene):
         me = bpy.data.meshes.new('wall_' + key)
         me.from_pydata([tuple(v) for v in quad], [], [(0, 1, 2, 3)])
         ob = S.new_obj(scene, root.name + '.' + key, me, root, 'wall_' + key)
-        ob.hide_select = True
+        ob.hide_select = False                          # 墙可以点：点中后出现挪墙手柄（gizmos.PS_GGT_room）
+        ob.lock_location = ob.lock_rotation = ob.lock_scale = (True, True, True)
         ob.data.materials.append(mats_wall)
         md = ob.modifiers.new('Windows', 'BOOLEAN')
         md.operation = 'DIFFERENCE'
@@ -355,7 +410,7 @@ def build_room(scene):
                     _box(g, (x0, y - bw / 2, h - bd), (x1, y + bw / 2, h))
                     for xs in (x0, x1 - 0.5):
                         _box(g, (xs, y - bw / 2 + 0.02, h - bd - 0.5), (xs + 0.5, y + bw / 2 - 0.02, h - bd))
-                xr = (0.0,) if not sky else (-w * 0.22, w * 0.22)
+                xr = (cx,) if not sky else (cx - w * 0.22, cx + w * 0.22)
                 for x in xr:
                     _box(g, (x - 0.1, y0, h - 0.26), (x + 0.1, y1, h))
                 mat = pbr_material('beam', BEAM_WOOD)
@@ -385,7 +440,26 @@ def build_room(scene):
     for wnd in S.roots(scene, 'WINDOW'):
         refresh_window(wnd, scene, mouldings=False)
     refresh_mouldings(scene)
+    hide_top(scene)
     return root
+
+
+TOP_PARTS = ('ceiling', 'beams', 'skylights', 'skycut')
+
+
+def hide_top(scene):
+    """天花板默认不出现（用户 2026-12-06：不管 Blender 设置还是插件设置，天花板都不需要出现，要能从上往下看）：
+    天花板 / 吊顶横梁 / 天窗对相机不可见，视图里只留轮廓线、点不中；仍参与反光挡光，渲染出来的光不变。
+    关掉 room_ceiling_hidden 才恢复成普通实体。每次重建房间都会再套一次。"""
+    s = getattr(scene, 'ps', None)
+    on = getattr(s, 'room_ceiling_hidden', True) if s else True
+    for o in scene.objects:
+        if o.get('ps_part') in TOP_PARTS or o.name.endswith(tuple('.' + p for p in TOP_PARTS)):
+            if o.get('ps_part') == 'skycut' or o.name.endswith('.skycut'):
+                continue
+            o.visible_camera = not on
+            o.display_type = 'WIRE' if on else 'TEXTURED'
+            o.hide_select = on
 
 
 def _skylights(scene, root, ceiling, st, box, cut, beam_ys):
@@ -411,7 +485,7 @@ def _skylights(scene, root, ceiling, st, box, cut, beam_ys):
     for a, b in bays:
         m = 0.35 if beam_ys else 0.6
         ya, yb = a + m, b - m
-        xa, xb = -sw / 2, sw / 2
+        xa, xb = (x0 + x1) / 2 - sw / 2, (x0 + x1) / 2 + sw / 2
         _box(gc, (xa, ya, h - 0.3), (xb, yb, h + 0.3))
         # 采光井四壁（朝里）
         for (p, q) in (((xa, ya), (xb, ya)), ((xb, ya), (xb, yb)), ((xb, yb), (xa, yb)), ((xa, yb), (xa, ya))):
@@ -629,16 +703,18 @@ def refresh_mouldings(scene):
 
 
 # ───────────── 窗户 ─────────────
-def _wall_frame(scene, wall):
+def _wall_frame(scene, wall, box=None):
     """墙内侧面的坐标系：原点 = 墙内面中线着地点，x = 沿墙（从屋里看向右），z = 上，n = 朝屋里的法线。"""
-    w, d, h, front, back = room_dims(scene)
+    x0, x1, y0, y1 = box or room_box(scene)
+    w, d = x1 - x0, y1 - y0
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
     if wall == 'N':
-        return Vector((0, back, 0)), Vector((-1, 0, 0)), Vector((0, -1, 0)), w
+        return Vector((cx, y1, 0)), Vector((-1, 0, 0)), Vector((0, -1, 0)), w
     if wall == 'S':
-        return Vector((0, -front, 0)), Vector((1, 0, 0)), Vector((0, 1, 0)), w
+        return Vector((cx, y0, 0)), Vector((1, 0, 0)), Vector((0, 1, 0)), w
     if wall == 'E':
-        return Vector((w / 2, (back - front) / 2, 0)), Vector((0, 1, 0)), Vector((-1, 0, 0)), d
-    return Vector((-w / 2, (back - front) / 2, 0)), Vector((0, -1, 0)), Vector((1, 0, 0)), d
+        return Vector((x1, cy, 0)), Vector((0, 1, 0)), Vector((-1, 0, 0)), d
+    return Vector((x0, cy, 0)), Vector((0, -1, 0)), Vector((1, 0, 0)), d
 
 
 def _prism(g, pts, ya, yb, mat=0):

@@ -147,13 +147,46 @@ class Geo:
         return me
 
 
-def geo_stand(h, tripod=False):
-    """灯架 / 三脚架。材质槽：0 金属管，1 黑色塑料件，2 铜色接头。"""
+BALL_R = 0.019        # 球形云台的球
+NECK_LEN = 0.03       # 球颈（没俯仰时的长度；俯仰后由约束拉伸着始终连到球上）
+
+
+def cam_bottom(portrait):
+    """机身底面比光轴低多少（竖拍时侧面朝下）。"""
+    return 0.0675 if portrait else 0.048
+
+
+def ball_drop(portrait):
+    """球心比相机光轴低多少：机身底 + 快装板 + 夹座 + 球颈。"""
+    return cam_bottom(portrait) + 0.026 + NECK_LEN
+
+
+def geo_camhead(portrait):
+    """跟着相机一起俯仰的那半个云台：快装板 + 夹座（相机本地坐标，−Y = 机身下方）。材质槽：0 黑。"""
+    g = Geo()
+    b = cam_bottom(portrait)
+    g.box((0, -(b + 0.005), 0.0), (0.052, 0.010, 0.062))
+    g.cyl((0, -(b + 0.010), 0.0), (0, -(b + 0.026), 0.0), 0.018, n=20)
+    g.cyl((0.016, -(b + 0.018), 0.0), (0.040, -(b + 0.018), 0.0), 0.007, n=10)
+    return g
+
+
+def geo_neck():
+    """球颈：沿本地 +Y，长 NECK_LEN。"""
+    g = Geo()
+    g.cyl((0, 0, 0), (0, NECK_LEN, 0), 0.008, n=14)
+    return g
+
+
+def geo_stand(h, tripod=False, ball=None):
+    """灯架 / 三脚架。材质槽：0 金属管，1 黑色塑料件，2 铜色接头。
+    ball = 球形云台的球心比 h 低多少：给了就只做到球碗和球为止（快装板、球颈是跟着相机俯仰的单独零件，见 refresh_camera）。"""
     g = Geo()
     if tripod:
         hub = max(0.15, h - 0.30)
         foot = min(0.5, 0.2 + h * 0.2)
-        g.cyl((0, 0, hub - 0.12), (0, 0, max(0.1, h - 0.12)), 0.015, n=16)
+        ctop = max(0.1, h - 0.12) if ball is None else max(0.08, h - ball - 0.03)
+        g.cyl((0, 0, min(hub - 0.12, ctop - 0.05)), (0, 0, ctop), 0.015, n=16)
         g.cyl((0, 0, hub - 0.03), (0, 0, hub + 0.035), 0.04, n=20, mat=1)
         for k in range(3):
             a = math.radians(90 + 120 * k)
@@ -165,6 +198,14 @@ def geo_stand(h, tripod=False):
             g.cyl(mid, end, 0.011, n=12)
             g.cyl(mid - (end - top).normalized() * 0.03, mid + (end - top).normalized() * 0.012, 0.018, n=12, mat=1)
             g.cyl((end.x, end.y, 0), (end.x, end.y, 0.025), 0.016, n=12, mat=1)
+        if ball is not None:
+            zb = h - ball
+            g.cyl((0, 0, zb - 0.042), (0, 0, zb - 0.006), 0.029, n=24, mat=1)   # 球碗
+            g.cyl((0.026, 0, zb - 0.024), (0.062, 0, zb - 0.024), 0.009, n=10, mat=1)   # 锁紧旋钮
+            R = BALL_R
+            g.shell([ring(R * math.cos(math.radians(a)), R * math.sin(math.radians(a)), n=20) for a in range(10, 171, 20)],
+                    M=Matrix.Translation((0, 0, zb)))
+            return g
         g.cyl((0, 0, h - 0.125), (0, 0, h - 0.075), 0.03, n=20, mat=1)     # 云台
         g.cyl((0, 0, h - 0.08), (0, 0, h - 0.052), 0.022, n=20)
         g.cyl((0.03, 0, h - 0.1), (0.075, 0, h - 0.1), 0.01, n=10, mat=1)
@@ -530,7 +571,12 @@ def geo_modifier(md, zf, head_len, horizontal=False):
     return g, zf - d - 0.004, shell
 
 
-def geo_card(cd):
+VFLAT_FOLD = math.radians(116.0)     # V 板默认张开的夹角（两片板之间；以前写死成每片从展平往里折 32°）
+BLINDS_SLAT = math.radians(38.0)     # 百叶默认的叶片角度
+
+
+def geo_card(cd, fold=None, slat=None):
+    """fold：V 板两片之间的夹角（弧度，0 = 合上，π = 展平）；slat：百叶叶片角度。不给就用默认值。"""
     g = Geo()
     w, h, kind = cd['w'], cd['h'], cd['geo']
     if kind == 'disk':
@@ -538,9 +584,12 @@ def geo_card(cd):
         g.shell([ring(0.008, w / 2 + 0.008, n=48), ring(-0.008, w / 2 + 0.008, n=48)], mat=1,
                 cap_top=False, cap_bottom=False)
     elif kind == 'vflat':
+        # 两片板绕中缝（本地 Y 轴，过原点）像合页一样转；板往本地 +Z 垫半个厚度，完全合上时两片正好贴在一起不穿插
+        th = (math.pi - max(0.0, min(math.pi, VFLAT_FOLD if fold is None else fold))) / 2
         for sgn in (1, -1):
-            M = Matrix.Rotation(sgn * math.radians(32), 4, 'Y') @ Matrix.Translation((sgn * w / 2, 0, 0))
+            M = Matrix.Rotation(sgn * th, 4, 'Y') @ Matrix.Translation((sgn * w / 2, 0, 0.006))
             g.box((0, 0, 0), (w, h, 0.012), M=M)
+        g.cyl((0, -h / 2, 0), (0, h / 2, 0), 0.007, n=8)           # 中缝的胶带合页
     elif kind == 'curtain':
         nx = 60
         top, bot = [], []
@@ -556,7 +605,7 @@ def geo_card(cd):
         g.cyl((-w / 2 - 0.08, h / 2 + 0.01, 0), (w / 2 + 0.08, h / 2 + 0.01, 0), 0.012, mat=1)
     elif kind == 'blinds':
         n = int(h / 0.05)
-        R = Matrix.Rotation(math.radians(38), 4, 'X')
+        R = Matrix.Rotation(BLINDS_SLAT if slat is None else slat, 4, 'X')
         for i in range(n):
             y = -h / 2 + (i + 0.5) * h / n
             g.box((0, 0, 0), (w, 0.046, 0.002), M=Matrix.Translation((0, y, 0)) @ R)
@@ -1387,8 +1436,10 @@ def refresh_camera(root, scene, geometry=True):
         return
     lens = LENSES[p.lens]
     if geometry:
-        set_mesh(root, geo_stand(p.height, tripod=True), [material('metal'), material('body'), material('brass')])
+        drop = ball_drop(p.portrait)
+        set_mesh(root, geo_stand(p.height, tripod=True, ball=drop), [material('metal'), material('body'), material('brass')])
         cam.location = (0, 0, p.height)
+        _camera_head(root, scene, cam, drop)
         if body:
             set_mesh(body, geo_camera(lens, p.portrait), [material('body'), material('accent'), material('glass')])
     cd = cam.data
@@ -1417,6 +1468,108 @@ def refresh_camera(root, scene, geometry=True):
     cd.clip_start = max(0.05, front + 0.01)
     if scene.camera == cam:
         apply_camera(scene)
+
+
+def _camera_head(root, scene, cam, drop):
+    """球形云台：球和球碗在三脚架上不动；快装板、夹座挂在相机下面跟着俯仰；球颈一头在夹座、另一头用约束始终拉到球心。
+    这样相机怎么俯仰、怎么摇，云台看着都是连着的，相机自己的位置和朝向一点不受影响。旧文件没有这些零件：这里补上。"""
+    p = root.ps
+    ball = part(root, 'ball')
+    if ball is None:
+        ball = new_obj(scene, root.name + '.ball', None, root, 'ball')
+        ball.empty_display_size = 0.001
+        ball.hide_select = True
+        ball.hide_render = True
+    ball.location = (0, 0, p.height - drop)
+    hd = part(root, 'chead')
+    if hd is None:
+        hd = new_obj(scene, root.name + '.chead', bpy.data.meshes.new('ch'), cam, 'chead')
+    set_mesh(hd, geo_camhead(p.portrait), [material('body')])
+    nk = part(root, 'neck')
+    if nk is None:
+        nk = new_obj(scene, root.name + '.neck', bpy.data.meshes.new('nk'), cam, 'neck')
+        c = nk.constraints.new('STRETCH_TO')
+        c.target = ball
+        c.rest_length = NECK_LEN
+        c.volume = 'NO_VOLUME'
+        set_mesh(nk, geo_neck(), [material('metal')])
+    nk.location = (0, -(cam_bottom(p.portrait) + 0.026), 0)
+
+
+def use_camera(scene, root):
+    """左边 / 取景视图改用这台相机（多台相机时切换“在用”的那一台）。"""
+    cam = part(root, 'camera') if root is not None and root.ps.kind == 'CAMERA' else None
+    if cam is None:
+        return False
+    scene.camera = cam
+    apply_camera(scene)
+    try:
+        update_focus(scene)
+    except Exception:
+        pass
+    redraw_views()
+    return True
+
+
+def camera_in_use(scene, root):
+    return scene.camera is not None and part(root, 'camera') == scene.camera
+
+
+def truck(root, right=0.0, forward=0.0):
+    """整台相机沿自己的朝向在地面上平移：right 往右（米），forward 往前。高度不变。"""
+    cam = part(root, 'camera') or root
+    f = -(cam.matrix_world.col[2].xyz)
+    f.z = 0.0
+    if f.length < 1e-5:
+        f = cam.matrix_world.col[1].xyz.copy()        # 垂直俯拍：画面的“上”当前
+        f.z = 0.0
+    f = f.normalized() if f.length > 1e-5 else Vector((0, 1, 0))
+    r = Vector((f.y, -f.x, 0.0))
+    root.location = root.location + r * right + f * forward
+
+
+RIG_PARTS = {'camera', 'body', 'chead', 'neck', 'ball', 'pivot', 'head', 'mod', 'lamp', 'egg', 'arm', 'boom', 'tip', 'card', 'stand'}
+
+
+def _remove(obs):
+    for o in obs:
+        d = o.data
+        bpy.data.objects.remove(o, do_unlink=True)
+        if d is not None and d.users == 0:
+            if isinstance(d, bpy.types.Mesh):
+                bpy.data.meshes.remove(d)
+            elif isinstance(d, bpy.types.Light):
+                bpy.data.lights.remove(d)
+            elif isinstance(d, bpy.types.Camera):
+                bpy.data.cameras.remove(d)
+
+
+def prune(scene):
+    """器材是一整套：用 Blender 自己的删除只删掉了其中一件时，把剩下的一起清掉。
+    - 相机这一套里相机本体没了（在大纲里单删了相机）→ 机身、云台、三脚架一起删；
+    - 支架 / 根物体被删、零件成了没人要的孤儿 → 零件一起删。
+    在用的相机被删了，就换成剩下的第一台。返回删了几个物体。"""
+    dead = []
+    for o in list(scene.objects):
+        if o.ps.kind == 'CAMERA' and part(o, 'camera') is None:
+            dead += [c for c in o.children_recursive] + [o]
+    for o in list(scene.objects):
+        if o in dead or o.parent is not None or o.get('ps_part') not in RIG_PARTS:
+            continue
+        if o.ps.kind in KINDS:
+            continue
+        dead += [c for c in o.children_recursive if c not in dead] + [o]
+    seen, uniq = set(), []
+    for o in dead:
+        if o.name not in seen:
+            seen.add(o.name)
+            uniq.append(o)
+    _remove(uniq)
+    if scene.camera is None:
+        cams = roots(scene, 'CAMERA')
+        if cams:
+            use_camera(scene, cams[0])
+    return len(uniq)
 
 
 def add_camera(scene, az=0.0, dist=2.6, height=1.55, body='A7M5', lens='L85', portrait=False):
@@ -1570,7 +1723,25 @@ SCATTER_CAL = 0.91
 OTHER_TRANSMIT = {'sheer': (0.45, 0.3), 'cookie': (0.42, 0.0)}
 
 
-def card_transmit(cd):
+def card_rects(cd, p=None):
+    """板在自己（card 零件）坐标里的矩形：[(矩阵, 宽, 高)]。一般就一块；V 板是绕中缝折开的两片。测光表挡光用。"""
+    if cd['geo'] == 'vflat':
+        fold = getattr(p, 'fold', VFLAT_FOLD) if p is not None else VFLAT_FOLD
+        th = (math.pi - max(0.0, min(math.pi, fold))) / 2
+        return [(Matrix.Rotation(sgn * th, 4, 'Y') @ Matrix.Translation((sgn * cd['w'] / 2, 0, 0)), cd['w'], cd['h']) for sgn in (1, -1)]
+    return [(Matrix.Identity(4), cd['w'], cd['h'])]
+
+
+def card_span(cd, p=None):
+    """板连同折角在内的外廓尺寸（宽, 高, 往前伸出多少）：手柄和灯位图摆位用。"""
+    if cd['geo'] == 'vflat':
+        fold = getattr(p, 'fold', VFLAT_FOLD) if p is not None else VFLAT_FOLD
+        half = max(0.0, min(math.pi, fold)) / 2
+        return 2 * cd['w'] * math.sin(half), cd['h'], cd['w'] * math.cos(half)
+    return cd['w'], cd['h'], 0.0
+
+
+def card_transmit(cd, p=None):
     """板的 (直透, 散射) 透过率；不透光返回 None。百叶窗、窗框按开口比例直透。"""
     key = cd['mat']
     if key.startswith('dif_') and key[4:] in DIFFUSERS:
@@ -1579,7 +1750,9 @@ def card_transmit(cd):
     if key in OTHER_TRANSMIT:
         return OTHER_TRANSMIT[key]
     if cd['geo'] == 'blinds':
-        return 0.35, 0.0
+        # 叶片宽 4.6 厘米、间距 5 厘米：竖直方向被叶片挡掉的比例随角度变（默认 38° 时和以前一样是 0.35）
+        a = getattr(p, 'slat', BLINDS_SLAT) if p is not None else BLINDS_SLAT
+        return max(0.01, 0.875 * (1.0 - (0.046 * abs(math.sin(a)) + 0.002 * abs(math.cos(a))) / 0.05)), 0.0
     if cd['geo'] == 'window':
         return 0.88, 0.0
     return None
@@ -1605,33 +1778,35 @@ def path_transmission(root, scene):
             if card is None or not r.visible_get():
                 continue
             cd = CARDS[r.ps.card]
-            Mi = card.matrix_world.inverted()
-            o = Mi @ p0
-            e = Mi @ tgt
-            dz = e.z - o.z
-            if abs(dz) < 1e-9:
-                continue
-            t = -o.z / dz
-            if not (0.0 < t < 1.0):
-                continue
-            q = o + (e - o) * t
-            if cd['geo'] == 'disk':
-                inside = q.x * q.x + q.y * q.y <= (cd['w'] / 2) ** 2
-            else:
-                inside = abs(q.x) <= cd['w'] / 2 and abs(q.y) <= cd['h'] / 2
-            if inside:
-                hits.append((t, card, r, cd))
+            for Ml, rw, rh in card_rects(cd, r.ps):          # V 板是两片，各算各的
+                Mi = (card.matrix_world @ Ml).inverted()
+                o = Mi @ p0
+                e = Mi @ tgt
+                dz = e.z - o.z
+                if abs(dz) < 1e-9:
+                    continue
+                t = -o.z / dz
+                if not (0.0 < t < 1.0):
+                    continue
+                q = o + (e - o) * t
+                if cd['geo'] == 'disk':
+                    inside = q.x * q.x + q.y * q.y <= (rw / 2) ** 2
+                else:
+                    inside = abs(q.x) <= rw / 2 and abs(q.y) <= rh / 2
+                if inside:
+                    hits.append((t, card, r, cd))
+                    break
         if not hits:
             return 1.0
         hits.sort(key=lambda h: h[0])
         _t, card, r, cd = hits[0]
-        tr = card_transmit(cd)
+        tr = card_transmit(cd, r.ps)
         if tr is None:
             return 1 / 256
         ts, td = tr
         f = ts + (td * SCATTER_CAL * scatter_gain(root, card, r, p0, tgt) if td > 0 else 0.0)
-        for _t1, _c1, _r1, cd1 in hits[1:]:
-            t1 = card_transmit(cd1)
+        for _t1, _c1, r1, cd1 in hits[1:]:
+            t1 = card_transmit(cd1, r1.ps)
             f *= (t1[0] + t1[1]) if t1 is not None else 0.0
         return max(1 / 256, min(1.0, f))
     except Exception as e:
@@ -1824,7 +1999,8 @@ def refresh_card(root, scene, geometry=True):
         return
     if geometry:
         refresh_stand(root, scene)
-        set_mesh(card, geo_card(cd), [material(cd['mat']), material('metal')] + ([material(cd['mat2'])] if cd.get('mat2') else []))
+        set_mesh(card, geo_card(cd, getattr(p, 'fold', None), getattr(p, 'slat', None)),
+                 [material(cd['mat']), material('metal')] + ([material(cd['mat2'])] if cd.get('mat2') else []))
     _aim(pivot, p)
 
 
@@ -1845,6 +2021,86 @@ def add_card(scene, card='WHITE', az=80.0, dist=1.0):
         new_obj(scene, root.name + '.card', bpy.data.meshes.new('c'), pivot, 'card')
         place(root, az, dist)
     refresh_card(root, scene)
+    return root
+
+
+# ───────────────────────── 就地换型号 ─────────────────────────
+def rename_rig(root, new):
+    """整件器材改名：零件（.pivot / .card / .lamp…）的名字跟着换。返回实际得到的名字。"""
+    old = root.name
+    if new != old:
+        root.name = new
+        new = root.name                   # Blender 遇到重名会自动加 .001
+    for c in root.children_recursive:
+        if c.name.startswith(old + '.') and old != new:
+            c.name = new + c.name[len(old):]
+        elif c.get('ps_part') and not c.name.startswith(new + '.'):      # 用户自己在大纲里改过根物体的名字：零件按“名字.零件”补齐
+            c.name = '%s.%s' % (new, c['ps_part'])
+    lamp = part(root, 'lamp')
+    if lamp is not None and lamp.data is not None and lamp.data.name.startswith(old):
+        lamp.data.name = new
+    return new
+
+
+def _swap_name(root, old_names, new_name):
+    """名字里带着旧型号名的，把那一段换成新型号名；前缀、后缀（“主光 ”“.001”）留着。自己起的名字不动。"""
+    nm = root.name
+    for o in sorted(set(old_names), key=len, reverse=True):
+        if o and o in nm:
+            return rename_rig(root, nm.replace(o, new_name, 1))
+    return nm
+
+
+def swap_card(root, scene, card):
+    """把这块板原地换成另一种：位置、朝向、高度、对准的目标、灯架、折角都不动，只换板子本身和名字里的型号。"""
+    p = root.ps
+    if p.kind != 'CARD' or card not in CARDS or card == p.card:
+        return root
+    old = CARDS[p.card]
+    with Lock():
+        p.card = card
+    _swap_name(root, [old['name'], T(old['name'])], T(CARDS[card]['name']))
+    refresh_card(root, scene)
+    return root
+
+
+def swap_light(root, scene, fixture=None, modifier=None, keep_meter=True):
+    """原地换灯头型号和 / 或控光附件。位置、朝向、高度、目标、色片、蜂巢都不动。
+    keep_meter=True：换完自动调功率，让主体处的测光值和换之前一样（功率到头就停在头上）；
+    False：功率旋钮的位置不动（像实际换了附件没重新测光）。色温：原来是旧灯头的出厂色温就跟着换成新灯头的，自己调过的保留。"""
+    p = root.ps
+    if p.kind != 'LIGHT':
+        return root
+    fixture = fixture if fixture in FIXTURES else p.fixture
+    modifier = modifier if modifier in MODIFIERS else p.modifier
+    from .data import modifiers_for
+    ok = modifiers_for(fixture)
+    if modifier not in ok:                # 灯泡 / 蜡烛 / 环闪只配自己的；从它们换回普通灯头时给一个标准罩
+        modifier = ok[0] if len(ok) == 1 else 'STD'
+    if fixture == p.fixture and modifier == p.modifier:
+        return root
+    f0 = meter(root, scene) if p.enabled else 0.0
+    old_fx = FIXTURES[p.fixture]
+    new_fx = FIXTURES[fixture]
+    with Lock():
+        if fixture != p.fixture:
+            if p.kelvin == old_fx['kelvin']:
+                p.kelvin = new_fx['kelvin']
+            p.fixture = fixture
+        if modifier != p.modifier:
+            p.modifier = modifier
+            p.beam = MODIFIERS[modifier]['beam']
+        lo = 10.0 - new_fx['stops']
+        p.power = max(lo, min(10.0, p.power))
+    if old_fx is not new_fx:
+        _swap_name(root, [old_fx['name']], new_fx['name'])
+    refresh_light(root, scene)
+    if keep_meter and f0 > 0.0:
+        f1 = meter(root, scene)
+        if f1 > 0.0:
+            with Lock():
+                p.power = max(lo, min(10.0, p.power + 2.0 * math.log2(f0 / f1)))
+            refresh_light(root, scene, geometry=False)
     return root
 
 
@@ -2440,7 +2696,8 @@ def lighting_ratio(scene):
 # ───────────────────────── 布光方案（A/B 对比） ─────────────────────────
 SETUP_KEYS = ('fixture', 'modifier', 'grid', 'horizontal', 'power', 'kelvin', 'gel', 'beam', 'gobo', 'gobo_rot',
               'gobo_soft', 'enabled', 'card', 'height', 'aim', 'tilt', 'pan', 'stand', 'boom', 'diff_inner',
-              'diff_outer', 'body', 'lens', 'focal', 'fstop', 'iso', 'shutter', 'wb', 'portrait', 'frame_y', 'aspect')
+              'diff_outer', 'body', 'lens', 'focal', 'fstop', 'iso', 'shutter', 'wb', 'portrait', 'frame_y', 'aspect',
+              'fold', 'slat')
 
 
 def _snap(o):

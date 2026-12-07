@@ -385,6 +385,102 @@ Lantern|灯笼柔光球|燈籠柔光球|ランタン|랜턴|Laterne|Lanterne|Lin
 Black Flag|黑旗|黑旗|黒フラッグ|블랙 플래그|Abschatter schwarz|Drapeau noir|Bandera negra
 Black Floppy|大黑旗|大黑旗|黒フロッピー|블랙 플로피|Floppy schwarz|Floppy noir|Floppy negro
 V-Flat Black|黑色 V 板|黑色 V 板|Vフラット 黒|V플랫 블랙|V-Flat schwarz|V-flat noir|V-flat negro
+Fold|折角|摺角|開き角|접는 각도|Klappwinkel|Angle de pliage|Ángulo de pliegue
+Angle between the two boards of a V-flat: 0° = closed, 180° = flat|V 板两片之间的夹角：0° = 合上，180° = 展平|V 板兩片之間的夾角：0° = 合上，180° = 展平|Vフラット 2 枚の間の角度：0° = 閉じる、180° = 平ら|V플랫 두 판 사이의 각도: 0° = 닫힘, 180° = 펼침|Winkel zwischen den beiden Platten: 0° = zu, 180° = flach|Angle entre les deux panneaux : 0° = fermé, 180° = à plat|Ángulo entre los dos paneles: 0° = cerrado, 180° = plano
+Slat Angle|叶片角度|葉片角度|羽根の角度|슬랫 각도|Lamellenwinkel|Angle des lames|Ángulo de las lamas
+Blinds: 0° = slats level and open, larger = more closed|百叶：0° = 叶片放平全开，越大越合上|百葉：0° = 葉片放平全開，越大越合上|ブラインド：0° = 水平で全開、大きいほど閉じる|블라인드: 0° = 수평으로 열림, 클수록 닫힘|Jalousie: 0° = waagerecht und offen, größer = weiter zu|Store : 0° = lames à plat, ouvert ; plus grand = plus fermé|Persiana: 0° = lamas horizontales y abiertas; mayor = más cerrada
+Keep Exposure|保持曝光|保持曝光|露出を保つ|노출 유지|Belichtung halten|Garder l'exposition|Mantener la exposición
+After swapping the light or modifier, adjust the power so the meter reading at the subject stays the same|换灯头或附件后自动调功率，让主体处的测光值不变|換燈頭或配件後自動調功率，讓主體處的測光值不變|ライトやアクセサリーの交換後、被写体位置の測光値が変わらないよう出力を自動調整|조명이나 액세서리를 바꾼 뒤 피사체 위치의 측광값이 유지되도록 출력을 자동 조정|Nach dem Tausch die Leistung so anpassen, dass der Messwert am Motiv gleich bleibt|Après l'échange, ajuste la puissance pour garder la même mesure au sujet|Tras el cambio, ajusta la potencia para mantener la misma medición en el sujeto
+Swap|替换|替換|交換|교체|Tauschen|Remplacer|Cambiar
+Replace with this model, in place: position, aim and height stay|原地换成这个型号：位置、朝向、高度不变|原地換成這個型號：位置、朝向、高度不變|その場でこの機種に交換：位置・向き・高さはそのまま|제자리에서 이 모델로 교체: 위치, 방향, 높이 유지|An Ort und Stelle durch dieses Modell ersetzen: Position, Ausrichtung und Höhe bleiben|Remplacer sur place par ce modèle : position, orientation et hauteur conservées|Sustituir en el sitio por este modelo: posición, orientación y altura se mantienen
+Swap for another model of the same kind|换成同类的其它型号|換成同類的其他型號|同じ種類の別の機種に交換|같은 종류의 다른 모델로 교체|Gegen ein anderes Modell derselben Art tauschen|Remplacer par un autre modèle du même type|Cambiar por otro modelo del mismo tipo
+Other Kinds|其它类别|其他類別|ほかの種類|다른 종류|Andere Arten|Autres types|Otros tipos
+Softboxes|柔光箱|柔光箱|ソフトボックス|소프트박스|Softboxen|Boîtes à lumière|Softboxes
+Strip Boxes|长条柔光箱|長條柔光箱|ストリップ|스트립 박스|Striplights|Strips|Strips
+Octaboxes|八角柔光箱|八角柔光箱|オクタ|옥타박스|Octaboxen|Octas|Octas
+Parabolics|深口抛物线|深口拋物線|パラボリック|파라볼릭|Parabolschirme|Paraboliques|Parabólicos
+Beauty Dishes|雷达罩|雷達罩|ビューティーディッシュ|뷰티 디시|Beauty Dishes|Bols beauté|Beauty dishes
+Umbrellas|伞|傘|アンブレラ|엄브렐러|Schirme|Parapluies|Paraguas
+Lanterns|灯笼|燈籠|ランタン|랜턴|Laternen|Lanternes|Linternas
+LED Tubes & Panels|LED 灯管 / 平板|LED 燈管 / 平板|LED チューブ / パネル|LED 튜브 / 패널|LED-Röhren & -Panels|Tubes et panneaux LED|Tubos y paneles LED
+Reflectors & Hard Light|反光罩 / 硬光|反光罩 / 硬光|リフレクター / 硬い光|리플렉터 / 하드 라이트|Reflektoren & hartes Licht|Réflecteurs et lumière dure|Reflectores y luz dura
+Fresnel & Projection|菲涅尔 / 投影|菲涅耳 / 投影|フレネル / 投影|프레넬 / 프로젝션|Fresnel & Projektion|Fresnel et projection|Fresnel y proyección
+Practicals|实用灯|實用燈|プラクティカル|실용등|Praktische Leuchten|Lampes de jeu|Luces prácticas
+Fold: open / close the V-flat|折角：开合 V 板|摺角：開合 V 板|開き角：Vフラットの開閉|접는 각도: V플랫 열기 / 닫기|Klappwinkel: V-Flat öffnen / schließen|Pliage : ouvrir / fermer le V-flat|Pliegue: abrir / cerrar el V-flat
+Pink arrows: fold|粉色箭头：折角|粉色箭頭：摺角|ピンクの矢印：開き角|분홍 화살표: 접는 각도|Rosa Pfeile: Klappwinkel|Flèches roses : pliage|Flechas rosas: pliegue
+Teal ← →: slide along the wall|青绿 ← →：沿墙左右挪|青綠 ← →：沿牆左右挪|青緑 ← →：壁に沿って移動|청록 ← →: 벽을 따라 이동|Türkis ← →: an der Wand entlang|Turquoise ← → : glisser le long du mur|Turquesa ← →: deslizar por la pared
+Purple ↑ ↓: sill height|紫色 ↑ ↓：窗台高度|紫色 ↑ ↓：窗台高度|紫 ↑ ↓：窓台の高さ|보라 ↑ ↓: 창턱 높이|Violett ↑ ↓: Brüstungshöhe|Violet ↑ ↓ : hauteur d'allège|Morado ↑ ↓: altura del alféizar
+White grips on the edges: width / height|四边的白色抓手：宽 / 高|四邊的白色抓手：寬 / 高|縁の白いつまみ：幅 / 高さ|가장자리의 흰 손잡이: 폭 / 높이|Weiße Griffe an den Kanten: Breite / Höhe|Poignées blanches sur les bords : largeur / hauteur|Tiradores blancos en los bordes: ancho / alto
+Slide along the wall|沿墙左右挪|沿牆左右挪|壁に沿って移動|벽을 따라 이동|An der Wand entlang schieben|Glisser le long du mur|Deslizar por la pared
+Raise / lower the window (sill height)|整扇上下挪（窗台高度）|整扇上下挪（窗台高度）|窓を上下に移動（窓台の高さ）|창문 위아래 이동(창턱 높이)|Fenster höher / tiefer (Brüstungshöhe)|Monter / descendre la fenêtre (hauteur d'allège)|Subir / bajar la ventana (altura del alféizar)
+Dropped to the surface below|已落到下面的面上|已落到下面的面上|下の面に落としました|아래 면으로 내렸습니다|Auf die Fläche darunter gesetzt|Posé sur la surface du dessous|Colocado en la superficie de abajo
+Lifted out of the surface|已从穿模处抬回表面|已從穿模處抬回表面|めり込みを表面に戻しました|표면 위로 올렸습니다|Aus der Fläche gehoben|Remonté sur la surface|Sacado de la superficie
+Snapped onto the surface|已贴合表面|已貼合表面|表面に吸着しました|표면에 붙였습니다|Auf die Fläche gesetzt|Posé sur la surface|Ajustado a la superficie
+Floating|悬空|懸空|浮いています|떠 있음|Schwebt|Flotte|Flotando
+Intersecting|穿模|穿模|めり込み|겹침|Durchdringt|Traverse|Atraviesa
+Drop to Surface|落到下面的面上|落到下面的面上|下の面に置く|아래 면에 놓기|Auf Fläche setzen|Poser sur la surface|Bajar a la superficie
+Put the selected object down on the nearest surface below it|把选中的东西放到它正下方最近的面上|把選中的東西放到它正下方最近的面上|選択したものを真下の一番近い面に置く|선택한 것을 바로 아래 가장 가까운 면에 놓기|Ausgewähltes auf die nächste Fläche darunter setzen|Poser l'objet sur la surface la plus proche en dessous|Coloca lo seleccionado en la superficie más cercana debajo
+Drag: raise / lower|拖动：升降|拖動：升降|ドラッグ：上下|드래그: 올리기 / 내리기|Ziehen: heben / senken|Glisser : monter / descendre|Arrastra: subir / bajar
+Drag: tilt|拖动：俯仰|拖動：俯仰|ドラッグ：チルト|드래그: 기울기|Ziehen: neigen|Glisser : incliner|Arrastra: inclinar
+Placement|摆放|擺放|配置|배치|Platzieren|Placement|Colocación
+Click a Part: Select Whole Product|点零件 = 选中整件|點零件 = 選中整件|パーツをクリックで製品全体を選択|부품 클릭 = 제품 전체 선택|Teil klicken: ganzes Produkt|Clic sur une pièce : tout le produit|Clic en una pieza: producto entero
+Clicking any part of a product selects the whole product, so it moves as one|点产品的任何一个零件都选中整件，一起移动|點產品的任何一個零件都選中整件，一起移動|製品のどのパーツをクリックしても全体を選択し、まとめて動かせます|제품의 어느 부품을 클릭해도 전체가 선택되어 함께 움직입니다|Ein Klick auf ein Teil wählt das ganze Produkt|Un clic sur une pièce sélectionne tout le produit|Un clic en cualquier pieza selecciona todo el producto
+Move / Rotate Handles|移动 / 旋转手柄|移動 / 旋轉手柄|移動 / 回転ハンドル|이동 / 회전 핸들|Verschiebe- / Drehgriffe|Poignées déplacer / pivoter|Asas mover / girar
+Show move arrows and rotate rings on the selected product, no shortcuts needed|选中的产品上直接显示移动箭头和旋转圈，不用按快捷键|選中的產品上直接顯示移動箭頭和旋轉圈，不用按快捷鍵|選択した製品に移動矢印と回転リングを表示（ショートカット不要）|선택한 제품에 이동 화살표와 회전 링 표시(단축키 불필요)|Verschiebepfeile und Drehringe am gewählten Produkt|Flèches et anneaux sur le produit sélectionné|Flechas y anillos en el producto seleccionado
+Rest on Surfaces|贴合表面|貼合表面|面に置く|표면에 놓기|Auf Flächen ablegen|Poser sur les surfaces|Apoyar en superficies
+Warn when floating or sinking into something; on release, put it back on the surface (push it deep to drop to the surface below)|悬空或穿模时提示；松手后自动放回表面（往下压得深就落到下面一层的面上）|懸空或穿模時提示；鬆手後自動放回表面（往下壓得深就落到下面一層的面上）|浮き・めり込みを表示。離すと面に戻す（深く押すと下の面へ）|떠 있거나 겹치면 알림. 놓으면 표면으로(깊이 누르면 아래 면으로)|Warnt bei Schweben / Durchdringen; beim Loslassen auf die Fläche (tief drücken = Fläche darunter)|Avertit si flotte ou traverse ; au relâchement, posé sur la surface|Avisa si flota o atraviesa; al soltar, vuelve a la superficie
+Apply Easy Controls|一键设成好上手的操作习惯|一鍵設成好上手的操作習慣|簡単操作を適用|쉬운 조작 적용|Einfache Bedienung anwenden|Appliquer les commandes simples|Aplicar controles fáciles
+Orbit around the selection, zoom toward the mouse, depth-aware navigation, and move / rotate handles on selected products. Saved to your Blender preferences|绕选中的东西转视角、朝鼠标位置缩放、按深度导航，选中产品时显示移动 / 旋转手柄。存进 Blender 偏好设置|繞選中的東西轉視角、朝滑鼠位置縮放、按深度導航，選中產品時顯示移動 / 旋轉手柄。存進 Blender 偏好設定|選択物を中心に回転、マウス位置へズーム、深度ナビ、移動 / 回転ハンドル。Blender の設定に保存|선택 중심 회전, 마우스 쪽 확대, 깊이 탐색, 이동 / 회전 핸들. Blender 환경설정에 저장|Um Auswahl drehen, zur Maus zoomen, Tiefen-Navigation, Griffe. In den Blender-Einstellungen gespeichert|Orbite autour de la sélection, zoom vers la souris, poignées. Enregistré dans les préférences|Orbitar la selección, zoom al ratón, asas. Guardado en preferencias
+Easy controls applied|已设好|已設好|適用しました|적용했습니다|Angewendet|Appliqué|Aplicado
+Choose|选择|選擇|選択|선택|Wählen|Choisir|Elegir
+Show all choices|显示全部选项|顯示全部選項|すべての選択肢|모든 선택지|Alle Optionen|Toutes les options|Todas las opciones
+Household bulb|家用灯泡|家用燈泡|電球|가정용 전구|Glühbirne|Ampoule|Bombilla
+Tungsten|钨丝灯|鎢絲燈|タングステン|텅스텐|Kunstlicht|Tungstène|Tungsteno
+Fluorescent|荧光灯|螢光燈|蛍光灯|형광등|Leuchtstoff|Fluorescent|Fluorescente
+Daylight / Flash|日光 / 闪光灯|日光 / 閃光燈|昼光 / ストロボ|주광 / 플래시|Tageslicht / Blitz|Lumière du jour / Flash|Luz día / Flash
+Cloudy|阴天|陰天|曇り|흐림|Bewölkt|Nuageux|Nublado
+Shade|阴影|陰影|日陰|그늘|Schatten|Ombre|Sombra
+Blue sky|蓝天|藍天|青空|파란 하늘|Blauer Himmel|Ciel bleu|Cielo azul
+East Wall|东墙|東牆|東の壁|동쪽 벽|Ostwand|Mur est|Pared este
+West Wall|西墙|西牆|西の壁|서쪽 벽|Westwand|Mur ouest|Pared oeste
+Back Wall|后墙|後牆|奥の壁|뒷벽|Rückwand|Mur du fond|Pared del fondo
+Front Wall|前墙|前牆|手前の壁|앞벽|Vorderwand|Mur avant|Pared frontal
+Drag this wall: move it in / out|拖动：把这面墙往外 / 往里挪|拖動：把這面牆往外 / 往裡挪|ドラッグ：この壁を外 / 内へ移動|드래그: 이 벽을 밖 / 안으로 이동|Ziehen: Wand nach außen / innen|Glisser : déplacer ce mur|Arrastra: mover esta pared
+Drag: ceiling height|拖动：改层高|拖動：改層高|ドラッグ：天井高|드래그: 천장 높이|Ziehen: Deckenhöhe|Glisser : hauteur sous plafond|Arrastra: altura del techo
+Power Strip Under Desk|桌下插线板|桌下插線板|机下の電源タップ|책상 아래 멀티탭|Steckdosenleiste unter dem Tisch|Multiprise sous le bureau|Regleta bajo el escritorio
+Mount a power strip under the selected desk; every cable that went to the floor plugs into it, and one cable runs to a wall socket|在选中的书桌下面装一个插线板：原来垂到地上的线都插到它上面，只有一根线走到墙上的插座|在選中的書桌下面裝一個插線板：原來垂到地上的線都插到它上面，只有一根線走到牆上的插座|選んだ机の下に電源タップを取り付け、床へ垂れていたケーブルをすべて差し込み、壁のコンセントへは 1 本だけ|선택한 책상 아래에 멀티탭을 달고, 바닥으로 내려가던 케이블을 모두 꽂고, 벽 콘센트로는 한 가닥만|Steckdosenleiste unter den gewählten Tisch; alle Kabel, die zum Boden gingen, stecken darin, nur ein Kabel läuft zur Wandsteckdose|Fixe une multiprise sous le bureau choisi : tous les câbles qui allaient au sol s’y branchent, un seul câble va à la prise murale|Monta una regleta bajo el escritorio elegido: todos los cables que iban al suelo se enchufan en ella y solo uno va al enchufe de pared
+Handles at Product Centre|手柄在产品中心|手柄在產品中心|ハンドルを製品の中心に|핸들을 제품 중심에|Griff in Produktmitte|Poignée au centre du produit|Manejador en el centro del producto
+The move / rotate handle of a product sits in the middle of the product|产品的移动 / 旋转手柄放在产品正中间|產品的移動 / 旋轉手柄放在產品正中間|製品の移動 / 回転ハンドルを製品の中央に置く|제품의 이동 / 회전 핸들을 제품 한가운데에 둠|Der Verschiebe- / Drehgriff sitzt in der Mitte des Produkts|La poignée de déplacement / rotation est au milieu du produit|El manejador de mover / girar queda en el centro del producto
+Auto Cable Routing|自动走线|自動走線|ケーブル自動配線|자동 케이블 배선|Automatische Kabelführung|Câblage automatique|Cableado automático
+When a product moves, its cables are laid again from port to port|产品挪动后，连着它的线自动从接口到接口重新走|產品挪動後，連著它的線自動從接口到接口重新走|製品を動かすと、つながったケーブルを端子から端子へ引き直す|제품을 옮기면 연결된 케이블을 단자에서 단자로 다시 배선|Wird ein Produkt bewegt, werden seine Kabel neu von Anschluss zu Anschluss verlegt|Quand un produit bouge, ses câbles sont reposés de prise à prise|Al mover un producto, sus cables se vuelven a tender de puerto a puerto
+Handles to Product Centres|所有手柄放回产品中心|所有手柄放回產品中心|すべてのハンドルを製品の中心へ|모든 핸들을 제품 중심으로|Alle Griffe in die Produktmitte|Toutes les poignées au centre|Todos los manejadores al centro
+Move every product handle (and part origin) to the middle of the product, without moving anything|把每个产品的手柄（和零件原点）放到产品正中间，东西本身不动|把每個產品的手柄（和零件原點）放到產品正中間，東西本身不動|各製品のハンドル（と部品の原点）を製品の中央へ。物は動かない|각 제품의 핸들(과 부품 원점)을 제품 한가운데로, 물체는 그대로|Jeden Produktgriff (und Teil-Ursprung) in die Produktmitte setzen, ohne etwas zu bewegen|Place chaque poignée (et origine de pièce) au milieu du produit, sans rien déplacer|Lleva cada manejador (y origen de pieza) al centro del producto, sin mover nada
+Re-route All Cables|全部重新走线|全部重新走線|すべて配線し直す|모든 케이블 다시 배선|Alle Kabel neu verlegen|Reposer tous les câbles|Volver a tender todos los cables
+Lay every cable again from port to port: along the surface, over the back edge, down to the next level|每根线从接口到接口重新走：贴着台面、翻过后沿、垂到下一层|每根線從接口到接口重新走：貼著台面、翻過後沿、垂到下一層|すべてのケーブルを端子から端子へ：面に沿って、奥の縁を越え、下の段へ|모든 케이블을 단자에서 단자로: 면을 따라, 뒤 가장자리를 넘어 아래 층으로|Jedes Kabel neu von Anschluss zu Anschluss: auf der Fläche, über die Hinterkante, hinunter zur nächsten Ebene|Chaque câble de prise à prise : sur la surface, par le bord arrière, jusqu’au niveau inférieur|Cada cable de puerto a puerto: por la superficie, sobre el borde trasero, hasta el nivel inferior
+Hide Ceiling|隐藏天花板|隱藏天花板|天井を隠す|천장 숨기기|Decke ausblenden|Masquer le plafond|Ocultar techo
+Ceiling, beams and skylights stay out of the camera and the viewport (outline only, not clickable) but still bounce and block light|天花板、横梁、天窗对相机和视图隐藏（只留轮廓线、点不中），仍然参与反光挡光|天花板、橫梁、天窗對相機和視圖隱藏（只留輪廓線、點不中），仍然參與反光擋光|天井・梁・天窓はカメラとビューに映らない（輪郭線のみ・選択不可）が、反射と遮光には効く|천장·보·천창은 카메라와 뷰에서 숨김(윤곽선만, 선택 불가), 반사·차광은 그대로|Decke, Balken und Oberlichter sind für Kamera und Ansicht unsichtbar (nur Umriss, nicht wählbar), reflektieren und blockieren aber weiter Licht|Plafond, poutres et verrières invisibles pour la caméra et la vue (contour seul, non sélectionnables), mais ils renvoient et bloquent toujours la lumière|Techo, vigas y claraboyas no se ven en cámara ni en la vista (solo contorno, no seleccionables) pero siguen reflejando y bloqueando la luz
+Drag this edge: width|拖这条边：改宽度|拖這條邊：改寬度|この縁をドラッグ：幅|이 가장자리를 드래그: 폭|Diese Kante ziehen: Breite|Tirer ce bord : largeur|Arrastra este borde: ancho
+Drag this edge: height|拖这条边：改高度|拖這條邊：改高度|この縁をドラッグ：高さ|이 가장자리를 드래그: 높이|Diese Kante ziehen: Höhe|Tirer ce bord : hauteur|Arrastra este borde: alto
+Drag this edge: sill and height|拖这条边：改窗台和高度|拖這條邊：改窗台和高度|この縁をドラッグ：窓台と高さ|이 가장자리를 드래그: 창턱과 높이|Diese Kante ziehen: Brüstung und Höhe|Tirer ce bord : allège et hauteur|Arrastra este borde: alféizar y alto
+Along the Wall|沿墙位置|沿牆位置|壁沿いの位置|벽 위치|Position an der Wand|Position sur le mur|Posición en la pared
+V-Flat Silver|银色 V 板|銀色 V 板|Vフラット 銀|V플랫 실버|V-Flat silber|V-flat argent|V-flat plateado
+Use This Camera|用这台相机|用這台相機|このカメラを使う|이 카메라 사용|Diese Kamera nutzen|Utiliser cet appareil|Usar esta cámara
+In Use|在用|使用中|使用中|사용 중|Aktiv|En service|En uso
+Look through this camera|用这台相机取景|用這台相機取景|このカメラで見る|이 카메라로 보기|Durch diese Kamera sehen|Voir par cet appareil|Ver por esta cámara
+Look through this camera: the camera view and the shutter switch to it|用这台相机取景：相机视角和快门都换到这一台|用這台相機取景：相機視角和快門都換到這一台|このカメラで見る：カメラビューとシャッターが切り替わります|이 카메라로 보기: 카메라 뷰와 셔터가 이 카메라로 바뀝니다|Durch diese Kamera sehen: Kameraansicht und Auslöser wechseln zu ihr|Voir par cet appareil : la vue caméra et le déclencheur y passent|Ver por esta cámara: la vista y el disparador pasan a ella
+Move this camera one step|把这台相机挪一步|把這台相機挪一步|このカメラを 1 ステップ動かす|이 카메라를 한 단계 이동|Diese Kamera um einen Schritt bewegen|Déplacer cet appareil d’un pas|Mover esta cámara un paso
+Step|每次移动|每次移動|ステップ|이동 간격|Schritt|Pas|Paso
+How far each press of the move buttons goes|每按一次移动按钮走多远|每按一次移動按鈕走多遠|移動ボタン 1 回で動く距離|이동 버튼을 한 번 누를 때 움직이는 거리|Wie weit jeder Klick auf die Bewegungstasten geht|Distance parcourue à chaque appui|Cuánto avanza cada pulsación
+Forward|前进|前進|前へ|앞으로|Vor|Avancer|Adelante
+Back|后退|後退|後ろへ|뒤로|Zurück|Reculer|Atrás
+Left|左移|左移|左へ|왼쪽|Links|Gauche|Izquierda
+Right|右移|右移|右へ|오른쪽|Rechts|Droite|Derecha
+Up|升高|升高|上へ|위로|Hoch|Monter|Subir
+Down|降低|降低|下へ|아래로|Runter|Descendre|Bajar
+Another Camera|再加一台相机|再加一台相機|カメラを追加|카메라 추가|Weitere Kamera|Autre appareil|Otra cámara
+Focal length: drag forward to zoom in|焦距：往前拖 = 推近|焦距：往前拖 = 推近|焦点距離：前へドラッグでズームイン|초점 거리: 앞으로 끌면 줌 인|Brennweite: nach vorn ziehen = heranzoomen|Focale : glisser vers l’avant pour zoomer|Focal: arrastra hacia delante para acercar
+Yellow arrows: focal length|黄色箭头：焦距|黃色箭頭：焦距|黄色の矢印：焦点距離|노란 화살표: 초점 거리|Gelbe Pfeile: Brennweite|Flèches jaunes : focale|Flechas amarillas: focal
+Eye button: look through this camera|眼睛按钮：用这台相机取景|眼睛按鈕：用這台相機取景|目のボタン：このカメラで見る|눈 버튼: 이 카메라로 보기|Auge: durch diese Kamera sehen|Œil : voir par cet appareil|Ojo: ver por esta cámara
 V-Flat White|白色 V 板|白色 V 板|Vフラット 白|V플랫 화이트|V-Flat weiß|V-flat blanc|V-flat blanco
 White Card|白卡|白卡|白カード|화이트 카드|Weiße Karte|Carton blanc|Cartulina blanca
 White Board|白色泡沫板|白色泡棉板|白ボード|화이트 보드|Weiße Platte|Panneau blanc|Panel blanco
@@ -507,7 +603,7 @@ for _line in _ROWS.strip().splitlines():
 PREFIXES = sorted([k for k in TR if k in (
     'Standard Reflector', 'Softbox', 'Strip', 'Octabox', 'Beauty Dish White', 'Beauty Dish Silver',
     'Umbrella Deep White', 'Umbrella Deep Silver', 'Umbrella Translucent', 'Lantern', 'Black Flag',
-    'Black Floppy', 'V-Flat Black', 'V-Flat White', 'White Card', 'White Board', 'White Reflector',
+    'Black Floppy', 'V-Flat Black', 'V-Flat White', 'V-Flat Silver', 'White Card', 'White Board', 'White Reflector',
     'Silver Reflector', 'Gold Reflector', 'Mirror', 'Scrim', 'Diffusion Paper', 'Sheer Curtain',
     'Window Blinds', 'Window Frame', 'LED Tube', 'LED Panel', 'Single Net', 'Double Net', 'Polystyrene Board',
     'Foam Core White', 'Foam Core Black / White', 'LEE 216 Frame', 'LEE 250 Frame', 'LEE 251 Frame', 'LEE 252 Frame',

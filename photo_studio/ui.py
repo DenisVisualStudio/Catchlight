@@ -10,9 +10,9 @@ from mathutils import Euler, Vector
 
 from . import icons
 from . import studio as S
-from . import capture, gizmos, overlay, room, setplan, shoot
-from .data import (ASPECTS, ASPECT_ORDER, BACKDROP_TEX, CITIES, F_STOPS, ISO_STOPS, SHUTTER_STOPS, BACKDROPS, BODIES, CARDS, CARD_CATS, ENVS, FABRICS, FIXTURES, GELS, GOBOS, GRID_NAMES, LENSES, MODIFIERS,
-                   PAPERS, POSES, PRESETS, STANDS, WIDTHS)
+from . import capture, gizmos, overlay, placement, room, setplan, shoot
+from .data import (ASPECTS, ASPECT_ORDER, BACKDROP_TEX, CITIES, F_STOPS, ISO_STOPS, SHUTTER_STOPS, BACKDROPS, BODIES, CARDS, CARD_CATS, ENVS, FABRICS, FIXTURES, GELS, GOBOS, GRID_NAMES, LENSES, MODIFIERS, MOD_CATS,
+                   PAPERS, POSES, PRESETS, STANDS, WIDTHS, card_siblings, fixture_siblings, modifier_siblings, modifiers_for)
 from .i18n import T, save_lang
 
 
@@ -239,6 +239,10 @@ class PSObject(bpy.types.PropertyGroup):
     pose: EnumProperty(name=T('Pose'), items=POSE_ITEMS, default='A', update=up_pose)
     # 板
     card: EnumProperty(name=T('Type'), items=CARD_ITEMS, default='WHITE', update=up_geo)
+    fold: FloatProperty(name=T('Fold'), description=T('Angle between the two boards of a V-flat: 0° = closed, 180° = flat'),
+                        subtype='ANGLE', min=0.0, max=math.pi, default=S.VFLAT_FOLD, step=500, precision=0, update=up_geo)
+    slat: FloatProperty(name=T('Slat Angle'), description=T('Blinds: 0° = slats level and open, larger = more closed'),
+                        subtype='ANGLE', min=0.0, max=math.radians(85), default=S.BLINDS_SLAT, step=500, precision=0, update=up_geo)
     # 摆位
     height: FloatProperty(name=T('Height'), min=0.1, max=6.0, default=1.8, step=5, precision=2,
                           update=up_geo)
@@ -358,7 +362,20 @@ def up_room_size(self, ctx):
         return
     with S.Lock():
         self.room_height = room.default_height(self.id_data)
+        self.room_wall_e = self.room_wall_w = self.room_wall_n = self.room_wall_s = 0.0   # 换大小 = 四面墙回到这个大小的预设
     up_room(self, ctx)
+
+
+def up_room_wall(self, ctx):
+    """拖墙 / 改墙的位置：别的墙上的窗户留在原地（沿墙位置按新墙重算），再重建房间。"""
+    if S.locked():
+        return
+    sc = self.id_data
+    old = sc.get('ps_room_box')
+    saved = room.window_world(sc, tuple(old) if old else None)
+    room.keep_windows(sc, saved)
+    if self.room_on:
+        room.build_room(sc)
 
 
 def up_room_style(self, ctx):
@@ -424,6 +441,8 @@ class PSScene(bpy.types.PropertyGroup):
     hour: FloatProperty(name=T('Time'), min=0, max=24, default=16.0, step=25, precision=2, update=up_sun)
     north: FloatProperty(name=T('North'), description=T('Which way the studio faces'), subtype='ANGLE', default=0.0, step=100, update=up_sun)
     setup_name: StringProperty(name=T('Name'), default='A')
+    swap_meter: BoolProperty(name=T('Keep Exposure'), description=T('After swapping the light or modifier, adjust the power so the meter reading at the subject stays the same'),
+                             default=True)
     capture_bar: BoolProperty(name=T('Capture Bar'), description=T('Floating shooting controls over the camera view, like tethered capture'),
                               default=True, update=_redraw)
     session_dir: StringProperty(name=T('Shoot Folder'), description=T('Where photos are saved. Empty = Pictures / Catchlight / today'),
@@ -442,9 +461,22 @@ class PSScene(bpy.types.PropertyGroup):
                             default='M', update=up_room_size)
     room_height: FloatProperty(name=T('Ceiling Height'), description=T('Floor to ceiling, in metres. Good daylight studios are 4–6 m'),
                                min=2.6, max=12.0, default=4.5, step=10, precision=2, update=up_room)
+    place_whole: BoolProperty(name=T('Click a Part: Select Whole Product'), description=T('Clicking any part of a product selects the whole product, so it moves as one'), default=True)
+    place_gizmos: BoolProperty(name=T('Move / Rotate Handles'), description=T('Show move arrows and rotate rings on the selected product, no shortcuts needed'), default=True,
+                               update=lambda self, ctx: placement.on_active())
+    place_center: BoolProperty(name=T('Handles at Product Centre'), description=T('The move / rotate handle of a product sits in the middle of the product'), default=True)
+    place_cables: BoolProperty(name=T('Auto Cable Routing'), description=T('When a product moves, its cables are laid again from port to port'), default=True)
+    place_drop: BoolProperty(name=T('Rest on Surfaces'), description=T('Warn when floating or sinking into something; on release, put it back on the surface (push it deep to drop to the surface below)'), default=True)
+    room_wall_e: FloatProperty(name=T('East Wall'), min=0.0, max=60.0, default=0.0, precision=2, unit='LENGTH', update=up_room_wall)
+    room_wall_w: FloatProperty(name=T('West Wall'), min=0.0, max=60.0, default=0.0, precision=2, unit='LENGTH', update=up_room_wall)
+    room_wall_n: FloatProperty(name=T('Back Wall'), min=0.0, max=60.0, default=0.0, precision=2, unit='LENGTH', update=up_room_wall)
+    room_wall_s: FloatProperty(name=T('Front Wall'), min=0.0, max=60.0, default=0.0, precision=2, unit='LENGTH', update=up_room_wall)
     room_style: EnumProperty(name=T('Style'), items=[(k, T(v['name']), '', icons.icon('room_' + k), i) for i, (k, v) in enumerate(room.ROOM_STYLES.items())],
                              default='WHITE', update=up_room_style)
     room_ceiling: BoolProperty(name=T('Ceiling'), default=True, update=up_room)
+    room_ceiling_hidden: BoolProperty(name=T('Hide Ceiling'), default=True,
+                                      description=T('Ceiling, beams and skylights stay out of the camera and the viewport (outline only, not clickable) but still bounce and block light'),
+                                      update=lambda self, ctx: room.hide_top(ctx.scene))
     room_skylight: BoolProperty(name=T('Skylights'), description=T('Steel-framed roof lights: soft daylight from straight above'),
                                 default=False, update=up_room)
     room_mouldings: BoolProperty(name=T('Wall Mouldings'), description=T('Parisian panelling: picture-frame mouldings, chair rail, tall baseboard and crown cornice'),
@@ -462,6 +494,8 @@ class PSScene(bpy.types.PropertyGroup):
     move_amount: FloatProperty(name=T('Amount'), description=T('Orbit in degrees; dolly, truck and crane in metres. Negative dolly = push in'),
                                default=30.0, soft_min=-180, soft_max=180, step=100, precision=1)
     move_seconds: FloatProperty(name=T('Seconds'), min=0.5, max=60, default=4.0, step=50, precision=1)
+    cam_step: FloatProperty(name=T('Step'), description=T('How far each press of the move buttons goes'),
+                            min=0.01, max=2.0, default=0.10, step=5, precision=2)
     false_color: BoolProperty(name=T('False Color'), description=T('Exposure check: grey = mid tone, red = clipped'),
                               default=False, update=up_false)
 
@@ -537,10 +571,89 @@ class PS_OT_add_camera(Op):
     bl_idname = 'ps.add_camera'
     bl_label = T('Add Camera')
 
+    extra: BoolProperty(default=False, options={'SKIP_SAVE'})
+
     def execute(self, ctx):
-        S.clear(ctx.scene, ('CAMERA',))
-        r = S.add_camera(ctx.scene)
+        sc = ctx.scene
+        if not self.extra:
+            S.clear(sc, ('CAMERA',))
+            r = S.add_camera(sc)
+        else:                       # 再加一台机位：放在现在这台旁边 30°，原来那台继续“在用”
+            cur = sc.camera
+            old = S.camera_root(sc)
+            if old is not None:
+                _, dist, a = S.polar(old)
+                r = S.add_camera(sc, az=math.degrees(a) + 30.0, dist=dist, height=old.ps.height,
+                                 body=old.ps.body, lens=old.ps.lens, portrait=old.ps.portrait)
+                r.ps.focal = old.ps.focal
+            else:
+                r = S.add_camera(sc)
+            if cur is not None:
+                sc.camera = cur
+                S.apply_camera(sc)
         select_only(ctx, r)
+        return {'FINISHED'}
+
+
+class PS_OT_cam_use(Op):
+    bl_idname = 'ps.cam_use'
+    bl_label = T('Use This Camera')
+    bl_description = T('Look through this camera: the camera view and the shutter switch to it')
+    name: StringProperty()
+
+    def execute(self, ctx):
+        sc = ctx.scene
+        r = sc.objects.get(self.name) or active_root(ctx)
+        if r is None or not S.use_camera(sc, r):
+            return {'CANCELLED'}
+        try:                        # 没有哪个视图在相机视角：把取景的那个视图切过去
+            views = _view_areas(ctx.window.screen)
+            if views and not any(a.spaces.active.region_3d.view_perspective == 'CAMERA' for a in views) and len(views) > 1:
+                views[-1].spaces.active.region_3d.view_perspective = 'CAMERA'
+            for a in views:
+                a.tag_redraw()
+        except Exception:
+            pass
+        return {'FINISHED'}
+
+
+class PS_OT_cam_step(Op):
+    """相机快捷操作：前进 / 后退 / 左移 / 右移 / 升高 / 降低 / 抬头 / 低头 / 左转 / 右转 / 焦距，每按一次走一步。"""
+    bl_idname = 'ps.cam_step'
+    bl_label = T('Move Camera')
+    bl_description = T('Move this camera one step')
+    name: StringProperty()
+    axis: StringProperty()
+    sign: FloatProperty(default=1.0)
+
+    def execute(self, ctx):
+        sc = ctx.scene
+        r = sc.objects.get(self.name)
+        if r is None or r.ps.kind != 'CAMERA':
+            return {'CANCELLED'}
+        p = r.ps
+        st = sc.ps.cam_step * self.sign
+        if self.axis == 'F':
+            S.truck(r, forward=st)
+        elif self.axis == 'R':
+            S.truck(r, right=st)
+        elif self.axis == 'U':
+            p.height = min(6.0, max(0.1, p.height + st))
+        elif self.axis in ('TILT', 'PAN'):
+            if p.aim:               # 手动转 = 不再盯着主体；从现在的朝向接着转，不跳
+                p.aim = False
+            d = math.radians(2.0) * self.sign
+            if self.axis == 'TILT':
+                p.tilt = min(math.pi / 2, max(-math.pi / 2, p.tilt + d))
+            else:
+                p.pan = p.pan - d
+        elif self.axis == 'ZOOM':
+            f = p.focal
+            stops = [14, 16, 20, 24, 28, 35, 40, 50, 70, 85, 100, 135, 200, 300, 400, 600]
+            if self.sign > 0:
+                p.focal = next((x for x in stops if x > f + 0.5), 600)
+            else:
+                p.focal = next((x for x in reversed(stops) if x < f - 0.5), 14)
         return {'FINISHED'}
 
 
@@ -862,6 +975,48 @@ class PS_OT_duplicate(Op):
         return {'FINISHED'}
 
 
+class PS_OT_swap(Op):
+    bl_idname = 'ps.swap'
+    bl_label = T('Swap')
+    bl_description = T('Replace with this model, in place: position, aim and height stay')
+    name: StringProperty()
+    card: StringProperty()
+    fixture: StringProperty()
+    modifier: StringProperty()
+
+    def execute(self, ctx):
+        sc = ctx.scene
+        ob = sc.objects.get(self.name) or active_root(ctx)
+        if ob is None:
+            return {'CANCELLED'}
+        if ob.ps.kind == 'CARD' and self.card in CARDS:
+            S.swap_card(ob, sc, self.card)
+        elif ob.ps.kind == 'LIGHT' and (self.fixture in FIXTURES or self.modifier in MODIFIERS):
+            S.swap_light(ob, sc, self.fixture or None, self.modifier or None, keep_meter=sc.ps.swap_meter)
+        else:
+            return {'CANCELLED'}
+        select_only(ctx, ob)
+        S.redraw_views()
+        return {'FINISHED'}
+
+
+class PS_OT_swap_menu(bpy.types.Operator):
+    """视图里器材上方的 ⇄ 按钮：弹出“换成同类的其它型号”菜单。"""
+    bl_idname = 'ps.swap_menu'
+    bl_label = T('Swap')
+    bl_description = T('Swap for another model of the same kind')
+    name: StringProperty()
+
+    def execute(self, ctx):
+        ob = ctx.scene.objects.get(self.name)
+        if ob is None or ob.ps.kind not in ('LIGHT', 'CARD'):
+            return {'CANCELLED'}
+        if active_root(ctx) != ob:
+            select_only(ctx, ob)
+        bpy.ops.wm.call_menu(name='PS_MT_swap')
+        return {'FINISHED'}
+
+
 class PS_OT_aim_toggle(Op):
     bl_idname = 'ps.aim_toggle'
     bl_label = T('Aim at Subject')
@@ -1005,6 +1160,7 @@ def _context_menu(self, ctx):
             lay.operator('ps.toggle', text=T('On / Off'), icon='OUTLINER_OB_LIGHT' if r.ps.enabled else 'LIGHT').name = r.name
             lay.operator('ps.solo', icon='SOLO_ON').name = r.name
         if r.ps.kind != 'CAMERA':
+            lay.menu('PS_MT_swap', icon='FILE_REFRESH')
             lay.operator('ps.duplicate', icon='DUPLICATE').name = r.name
             lay.operator('ps.delete', icon='X').name = r.name
     else:
@@ -1046,6 +1202,173 @@ class PS_OT_aspect(Op):
         for a in ctx.screen.areas:
             if a.type == 'VIEW_3D':
                 a.tag_redraw()
+        return {'FINISHED'}
+
+
+WB_PRESETS = ((2700, 'Household bulb'), (3200, 'Tungsten'), (4000, 'Fluorescent'), (4500, ''), (5000, ''), (5500, 'Daylight / Flash'),
+              (5600, ''), (6000, ''), (6500, 'Cloudy'), (7000, ''), (7500, 'Shade'), (8500, ''), (10000, 'Blue sky'))
+_cell_key = ['aspect']
+
+
+class PS_MT_cell(bpy.types.Menu):
+    """拍摄条某一格的完整选项，从上到下排（2026-12-06 用户：点 3:2 要弹出全部选项，不是来回切换）。"""
+    bl_label = ''
+
+    def draw(self, ctx):
+        r = S.camera_root(ctx.scene)
+        if r is None:
+            return
+        lay = self.layout
+        key = _cell_key[0]
+        p = r.ps
+        if key == 'aspect':
+            for portrait in (False, True):
+                if portrait:
+                    lay.separator()
+                for k in ASPECT_ORDER:
+                    a, b = ASPECTS[k]
+                    if portrait and a == b:
+                        continue
+                    txt = ('%d:%d' % (b, a)) if portrait else ('%d:%d' % (a, b))
+                    on = p.aspect == k and p.portrait == portrait
+                    op = lay.operator('ps.set_aspect', text=txt, icon='CHECKMARK' if on else 'BLANK1')
+                    op.aspect, op.portrait = k, portrait
+        elif key == 'wb':
+            for k, name in WB_PRESETS:
+                op = lay.operator('ps.set_wb', text=('%d K   %s' % (k, T(name))) if name else '%d K' % k,
+                                  icon='CHECKMARK' if p.wb == k else 'BLANK1')
+                op.value = k
+        else:
+            lay.props_enum(p, key)
+
+
+class PS_OT_cell_menu(bpy.types.Operator):
+    bl_idname = 'ps.cell_menu'
+    bl_label = T('Choose')
+    bl_description = T('Show all choices')
+    key: StringProperty(default='aspect')
+
+    # 等鼠标松开后再弹菜单：按下时就弹，菜单第一项正好在鼠标底下，一松手就被选中了（2026-12-06 实测：看起来像“点了没反应”）
+    def invoke(self, ctx, event):
+        if S.camera_root(ctx.scene) is None:
+            return {'CANCELLED'}
+        import time
+        self._t0 = time.time()
+        self._timer = ctx.window_manager.event_timer_add(0.03, window=ctx.window)
+        ctx.window_manager.modal_handler_add(self)
+        return {'RUNNING_MODAL'}
+
+    def modal(self, ctx, event):
+        import time
+        holding = any(op.bl_idname == 'GIZMOGROUP_OT_gizmo_tweak' for op in getattr(ctx.window, 'modal_operators', ()))
+        if event.type == 'TIMER' and time.time() - self._t0 > 0.08 and (not holding or time.time() - self._t0 > 3):
+            ctx.window_manager.event_timer_remove(self._timer)
+            return self.execute(ctx)
+        return {'PASS_THROUGH'}
+
+    def execute(self, ctx):
+        if S.camera_root(ctx.scene) is None:
+            return {'CANCELLED'}
+        _cell_key[0] = self.key
+        names = {'aspect': T('Aspect'), 'ss_sel': T('Shutter'), 'f_sel': T('Aperture'), 'iso_sel': 'ISO', 'wb': T('White Balance')}
+        PS_MT_cell.bl_label = names.get(self.key, '')
+        bpy.ops.wm.call_menu(name='PS_MT_cell')
+        return {'FINISHED'}
+
+
+class PS_OT_set_aspect(bpy.types.Operator):
+    bl_idname = 'ps.set_aspect'
+    bl_label = T('Aspect')
+    bl_options = {'UNDO', 'INTERNAL'}
+    aspect: StringProperty(default='A32')
+    portrait: BoolProperty(default=False)
+
+    def execute(self, ctx):
+        r = S.camera_root(ctx.scene)
+        if r is None:
+            return {'CANCELLED'}
+        r.ps.aspect = self.aspect
+        r.ps.portrait = self.portrait
+        for a in ctx.screen.areas:
+            if a.type == 'VIEW_3D':
+                a.tag_redraw()
+        return {'FINISHED'}
+
+
+class PS_OT_set_wb(bpy.types.Operator):
+    bl_idname = 'ps.set_wb'
+    bl_label = T('White Balance')
+    bl_options = {'UNDO', 'INTERNAL'}
+    value: IntProperty(default=5500)
+
+    def execute(self, ctx):
+        r = S.camera_root(ctx.scene)
+        if r is None:
+            return {'CANCELLED'}
+        r.ps.wb = self.value
+        return {'FINISHED'}
+
+
+class PS_OT_easy_prefs(bpy.types.Operator):
+    """把 Blender 自带的几项操作偏好设成好上手的样子，并存进用户偏好（装了 Catchlight 的人点一下就有）。"""
+    bl_idname = 'ps.easy_prefs'
+    bl_label = T('Apply Easy Controls')
+    bl_description = T('Orbit around the selection, zoom toward the mouse, depth-aware navigation, and move / rotate handles on selected products. Saved to your Blender preferences')
+
+    def execute(self, ctx):
+        inp = ctx.preferences.inputs
+        for k, v in (('use_rotate_around_active', True), ('use_zoom_to_mouse', True), ('use_mouse_depth_navigate', True),
+                     ('use_auto_perspective', True)):
+            try:
+                setattr(inp, k, v)
+            except Exception:
+                pass
+        sc = ctx.scene
+        sc.ps.place_whole = sc.ps.place_gizmos = sc.ps.place_drop = True
+        try:
+            prefs = ctx.preferences.addons[__package__].preferences
+            prefs.easy_done = True
+        except Exception:
+            pass
+        bpy.ops.wm.save_userpref()
+        placement.on_active()
+        self.report({'INFO'}, T('Easy controls applied'))
+        return {'FINISHED'}
+
+
+class PS_MT_pick_lens(bpy.types.Menu):
+    bl_label = T('Lens')
+
+    def draw(self, ctx):
+        r = S.camera_root(ctx.scene)
+        if r is None:
+            return
+        for k, name, _ in LENS_ITEMS:
+            self.layout.prop_enum(r.ps, 'lens', k, text=name)
+
+
+class PS_MT_pick_body(bpy.types.Menu):
+    bl_label = T('Body')
+
+    def draw(self, ctx):
+        r = S.camera_root(ctx.scene)
+        if r is None:
+            return
+        for k, name, _ in BODY_ITEMS:
+            self.layout.prop_enum(r.ps, 'body', k, text=name)
+
+
+class PS_OT_cam_pick(bpy.types.Operator):
+    """拍摄条最左一格：点机身 / 镜头名字，弹出型号菜单直接换（2026-12-06 用户：镜头要能在拍摄条上换）。"""
+    bl_idname = 'ps.cam_pick'
+    bl_label = T('Change')
+    bl_description = T('Change the camera body or lens')
+    what: StringProperty(default='lens')
+
+    def execute(self, ctx):
+        if S.camera_root(ctx.scene) is None:
+            return {'CANCELLED'}
+        bpy.ops.wm.call_menu(name='PS_MT_pick_body' if self.what == 'body' else 'PS_MT_pick_lens')
         return {'FINISHED'}
 
 
@@ -1308,7 +1631,8 @@ def overview_distance(sc, center, rot, far=9.0):
     if not (sc.ps.room_on and S.roots(sc, 'ROOM')):
         return far
     w, d, h, front, back = room.room_dims(sc)
-    lo, hi = Vector((-w / 2 + 0.4, -front + 0.4, 0.3)), Vector((w / 2 - 0.4, back - 0.4, h - 0.35))
+    x0, x1, y0, y1 = room.room_box(sc)
+    lo, hi = Vector((x0 + 0.4, y0 + 0.4, 0.3)), Vector((x1 - 0.4, y1 - 0.4, h - 0.35))
     dirv = rot @ Vector((0, 0, 1))
     dist = far
     for i in range(3):
@@ -1368,7 +1692,10 @@ def _configure_views():
         r3.view_location = (0, 0, 1.0) if t is None else (t.matrix_world.translation.x, t.matrix_world.translation.y, 1.0)
         r3.view_rotation = Euler((math.radians(58), 0, math.radians(-32))).to_quaternion()
         r3.view_distance = overview_distance(sc, Vector(r3.view_location), r3.view_rotation)
+    if left:
+        left.spaces.active.lens = 80              # 2026-12-06 用户：视图默认 80 mm 焦距（自带 50 mm 透视太夸张）
     sp = right.spaces.active
+    sp.lens = 80
     sp.shading.type = 'RENDERED'
     sp.overlay.show_overlays = False
     sp.show_gizmo = True                 # 只为拍摄控制条的按钮；导航、变换等手柄全关，器材手柄在相机视角下不画
@@ -1570,6 +1897,138 @@ CARD_CAT_NAMES = {'Flag': 'Flags', 'Net': 'Nets', 'Reflector': 'Reflectors', 'Bo
                   'Diffusion': 'Diffusion', 'Glass': 'Glass & Acrylic', 'Set': 'Set'}
 
 
+# ───────── 换成同类的其它型号（选中器材时：侧栏、右键菜单、视图里的 ⇄ 按钮都是这一套菜单）─────────
+def _swap_item(col, r, text, icon_key, current, **kw):
+    if current:
+        op = col.operator('ps.swap', text=text, icon='CHECKMARK')
+    else:
+        op = col.operator('ps.swap', text=text, icon_value=icons.icon(icon_key))
+    op.name = r.name
+    for k, v in kw.items():
+        setattr(op, k, v)
+
+
+def _swap_cards(col, r):
+    cur = r.ps.card
+    col.label(text=T(CARD_CAT_NAMES.get(CARDS[cur]['cat'], CARDS[cur]['cat'])))
+    for k in card_siblings(cur):
+        _swap_item(col, r, T(CARDS[k]['name']), 'cd_' + k, k == cur, card=k)
+    col.separator()
+    col.menu('PS_MT_swap_cards', text=T('Other Kinds'), icon='MESH_PLANE')
+
+
+def _swap_fixtures(col, r):
+    cur = r.ps.fixture
+    col.label(text=T('Light'))
+    sib = fixture_siblings(cur)
+    for k in sib:
+        _swap_item(col, r, T(FIXTURES[k]['name']), 'fx_' + k, k == cur, fixture=k)
+    if any(k not in sib for k in FIXTURES):
+        col.separator()
+        col.menu('PS_MT_swap_fixtures', text=T('Other Kinds'), icon='LIGHT_AREA')
+
+
+def _swap_modifiers(col, r):
+    cur = r.ps.modifier
+    ok = modifiers_for(r.ps.fixture)
+    col.label(text=T('Modifier'))
+    for k in modifier_siblings(cur, r.ps.fixture):
+        _swap_item(col, r, T(MODIFIERS[k]['name']), 'md_' + k, k == cur, modifier=k)
+    if len(ok) > 1:
+        col.separator()
+        for i, cat in enumerate(MOD_CATS):
+            if cat != MODIFIERS[cur]['cat'] and any(MODIFIERS[k]['cat'] == cat for k in ok):
+                col.menu('PS_MT_swap_mod_%d' % i, text=T(MOD_CAT_NAMES.get(cat, cat)))
+    col.separator()
+    col.prop(bpy.context.scene.ps, 'swap_meter')
+
+
+MOD_CAT_NAMES = {'Softbox': 'Softboxes', 'Strip': 'Strip Boxes', 'Octa': 'Octaboxes', 'Parabolic': 'Parabolics',
+                 'Beauty Dish': 'Beauty Dishes', 'Umbrella': 'Umbrellas', 'Lantern': 'Lanterns', 'LED': 'LED Tubes & Panels',
+                 'Hard': 'Reflectors & Hard Light', 'Spot': 'Fresnel & Projection', 'Practical': 'Practicals'}
+
+
+class PS_MT_swap(bpy.types.Menu):
+    """选中的灯：左栏换灯头、右栏换附件；选中的板：同类的其它板。"""
+    bl_idname = 'PS_MT_swap'
+    bl_label = T('Swap')
+
+    def draw(self, ctx):
+        r, kind = _rig_kind(ctx)
+        if kind == 'CARD':
+            _swap_cards(self.layout.column(), r)
+        elif kind == 'LIGHT':
+            row = self.layout.row()
+            _swap_fixtures(row.column(), r)
+            _swap_modifiers(row.column(), r)
+
+
+class PS_MT_swap_fx(bpy.types.Menu):
+    bl_idname = 'PS_MT_swap_fx'
+    bl_label = T('Light')
+
+    def draw(self, ctx):
+        r, kind = _rig_kind(ctx)
+        if kind == 'LIGHT':
+            _swap_fixtures(self.layout.column(), r)
+
+
+class PS_MT_swap_md(bpy.types.Menu):
+    bl_idname = 'PS_MT_swap_md'
+    bl_label = T('Modifier')
+
+    def draw(self, ctx):
+        r, kind = _rig_kind(ctx)
+        if kind == 'LIGHT':
+            _swap_modifiers(self.layout.column(), r)
+
+
+class PS_MT_swap_cards(bpy.types.Menu):
+    """别的类别的板：每类一个子菜单。"""
+    bl_idname = 'PS_MT_swap_cards'
+    bl_label = T('Other Kinds')
+
+    def draw(self, ctx):
+        r, kind = _rig_kind(ctx)
+        if kind != 'CARD':
+            return
+        for i, cat in enumerate(CARD_CATS):
+            self.layout.menu('PS_MT_swap_card_%d' % i, text=T(CARD_CAT_NAMES.get(cat, cat)))
+
+
+class PS_MT_swap_fixtures(bpy.types.Menu):
+    """不同类的灯头（闪光 ↔ 常亮、实用灯）。"""
+    bl_idname = 'PS_MT_swap_fixtures'
+    bl_label = T('Other Kinds')
+
+    def draw(self, ctx):
+        r, kind = _rig_kind(ctx)
+        if kind != 'LIGHT':
+            return
+        sib = fixture_siblings(r.ps.fixture)
+        for k, fx in FIXTURES.items():
+            if k not in sib:
+                _swap_item(self.layout, r, T(fx['name']), 'fx_' + k, False, fixture=k)
+
+
+def _cat_menu(idname, cat, cards):
+    def draw(self, ctx):
+        r, kind = _rig_kind(ctx)
+        if cards and kind == 'CARD':
+            for k, cd in CARDS.items():
+                if cd['cat'] == cat:
+                    _swap_item(self.layout, r, T(cd['name']), 'cd_' + k, k == r.ps.card, card=k)
+        elif not cards and kind == 'LIGHT':
+            for k in modifiers_for(r.ps.fixture):
+                if MODIFIERS[k]['cat'] == cat:
+                    _swap_item(self.layout, r, T(MODIFIERS[k]['name']), 'md_' + k, k == r.ps.modifier, modifier=k)
+    return type(idname, (bpy.types.Menu,), {'bl_idname': idname, 'bl_label': cat, 'draw': draw})
+
+
+SWAP_CAT_MENUS = tuple([_cat_menu('PS_MT_swap_card_%d' % i, c, True) for i, c in enumerate(CARD_CATS)]
+                       + [_cat_menu('PS_MT_swap_mod_%d' % i, c, False) for i, c in enumerate(MOD_CATS)])
+
+
 class PS_MT_more(bpy.types.Menu):
     bl_idname = 'PS_MT_more'
     bl_label = T('More')
@@ -1613,6 +2072,33 @@ class PS_PT_studio(Panel, bpy.types.Panel):
         row.operator('ps.shoot', icon='RESTRICT_RENDER_OFF')
         row.prop(sc.ps, 'capture_bar', text='', icon='CAMERA_STEREO')
         row.menu('PS_MT_more', text='', icon='DOWNARROW_HLT')
+
+
+class PS_PT_place(Panel, bpy.types.Panel):
+    """摆放：点零件选整套、移动 / 旋转手柄、贴合表面（placement.py）。"""
+    bl_idname = 'PS_PT_place'
+    bl_label = T('Placement')
+    bl_order = 6
+    bl_options = {'DEFAULT_CLOSED'}
+
+    def draw(self, ctx):
+        lay = self.layout
+        s = ctx.scene.ps
+        col = lay.column(align=True)
+        col.prop(s, 'place_whole')
+        col.prop(s, 'place_gizmos')
+        col.prop(s, 'place_drop')
+        col.prop(s, 'place_center')
+        col.prop(s, 'place_cables')
+        r = placement.set_root(ctx.view_layer.objects.active)
+        row = lay.row(align=True)
+        row.enabled = r is not None
+        row.operator('ps.place_drop', icon='TRIA_DOWN_BAR')
+        col = lay.column(align=True)
+        col.operator('ps.place_center', icon='PIVOT_BOUNDBOX')
+        col.operator('ps.cables_reroute', icon='CURVE_PATH')
+        col.operator('ps.power_strip', icon='PLUGIN')
+        lay.operator('ps.easy_prefs', icon='PREFERENCES')
 
 
 class PS_PT_setups(Panel, bpy.types.Panel):
@@ -1686,6 +2172,56 @@ class PS_PT_lights(Panel, bpy.types.Panel):
 
 
 # 4 ─ 选中的器材：只放常用参数，其余在下面的子面板（默认收起）
+def _camera_quick(lay, sc, r):
+    """选中相机时的快捷操作：切到这台的视角、焦距、高低、俯仰 / 左右转、前后左右挪。不用记快捷键。"""
+    p = r.ps
+    used = S.camera_in_use(sc, r)
+    row = lay.row()
+    row.scale_y = 1.5
+    row.operator('ps.cam_use', text=T('In Use') if used else T('Use This Camera'),
+                 icon='CHECKMARK' if used else 'RESTRICT_VIEW_OFF', depress=used).name = r.name
+
+    def step(row, text, axis, sign, icon='NONE'):
+        op = row.operator('ps.cam_step', text=text, icon=icon)
+        op.name, op.axis, op.sign = r.name, axis, sign
+
+    col = lay.column(align=True)
+    row = col.row(align=True)
+    step(row, '', 'ZOOM', -1, 'REMOVE')
+    row.prop(p, 'focal')
+    step(row, '', 'ZOOM', 1, 'ADD')
+    _stepper(col, r, 'height', 0.1)
+    col = lay.column(align=True)
+    row = col.row(align=True)
+    step(row, '', 'TILT', -1, 'TRIA_DOWN')
+    if p.aim:
+        row.label(text=T('Tilt'))
+    else:
+        row.prop(p, 'tilt')
+    step(row, '', 'TILT', 1, 'TRIA_UP')
+    row = col.row(align=True)
+    step(row, '', 'PAN', -1, 'TRIA_LEFT')
+    if p.aim:
+        row.label(text=T('Pan'))
+    else:
+        row.prop(p, 'pan')
+    step(row, '', 'PAN', 1, 'TRIA_RIGHT')
+    col.prop(p, 'aim', toggle=True, icon='TRACKER')
+    col = lay.column(align=True)
+    g = col.grid_flow(row_major=True, columns=3, even_columns=True, align=True)
+    step(g, T('Up'), 'U', 1)
+    step(g, T('Forward'), 'F', 1)
+    step(g, T('Down'), 'U', -1)
+    step(g, T('Left'), 'R', -1)
+    step(g, T('Back'), 'F', -1)
+    step(g, T('Right'), 'R', 1)
+    col.prop(sc.ps, 'cam_step')
+    row = lay.row(align=True)
+    row.operator('ps.add_camera', text=T('Another Camera'), icon='ADD').extra = True
+    if len(S.roots(sc, 'CAMERA')) > 1:
+        row.operator('ps.delete', text='', icon='X').name = r.name
+
+
 class PS_PT_selected(Panel, bpy.types.Panel):
     bl_idname = 'PS_PT_selected'
     bl_label = T('Selected')
@@ -1693,7 +2229,7 @@ class PS_PT_selected(Panel, bpy.types.Panel):
 
     @classmethod
     def poll(cls, ctx):
-        return _rig_kind(ctx)[1] in ('LIGHT', 'CARD', 'SUBJECT', 'WINDOW', 'STUDIO')
+        return _rig_kind(ctx)[1] in ('LIGHT', 'CARD', 'SUBJECT', 'WINDOW', 'STUDIO', 'CAMERA')
 
     def draw_header(self, ctx):
         r, _ = _rig_kind(ctx)
@@ -1715,6 +2251,9 @@ class PS_PT_selected(Panel, bpy.types.Panel):
             col.prop(act, 'location', index=0, text=T('Left / Right'))
             col.prop(act, 'rotation_euler', index=2, text=T('Turn'))
             lay.operator('ps.backdrop_remove', icon='X')
+            return
+        if kind == 'CAMERA':
+            _camera_quick(lay, sc, act)
             return
         if kind == 'WINDOW':
             lay.row(align=True).prop(p, 'wall', expand=True)
@@ -1744,16 +2283,23 @@ class PS_PT_selected(Panel, bpy.types.Panel):
             col.prop(act, 'rotation_euler', index=2, text=T('Turn'))
             return
         if kind == 'CARD':
-            row = lay.row()
-            row.template_icon_view(p, 'card', show_labels=True, scale=4.5, scale_popup=5.0)
-            row.label(text=T(CARDS[p.card]['name']))
+            cd = CARDS[p.card]
+            split = lay.split(factor=0.42)
+            split.template_icon(icon_value=icons.icon('cd_' + p.card), scale=4.5)
+            col = split.column(align=True)
+            col.label(text=T(CARD_CAT_NAMES.get(cd['cat'], cd['cat'])))
+            col.menu('PS_MT_swap', text=T(cd['name']))          # 下拉：换成同类的其它板
+            if cd['geo'] == 'vflat':
+                _stepper(lay, act, 'fold', math.radians(10), slider=True)
+            elif cd['geo'] == 'blinds':
+                _stepper(lay, act, 'slat', math.radians(5), slider=True)
             return
         md = MODIFIERS[p.modifier]
         split = lay.split(factor=0.42)
-        split.template_icon_view(p, 'modifier', show_labels=True, scale=5.2, scale_popup=5.0)
+        split.template_icon(icon_value=icons.icon('md_' + p.modifier), scale=5.2)
         col = split.column(align=True)
-        col.prop(p, 'fixture', text='')
-        col.label(text=T(md['name']))
+        col.menu('PS_MT_swap_fx', text=T(FIXTURES[p.fixture]['name']))      # 下拉：换灯头 / 换附件，原地替换
+        col.menu('PS_MT_swap_md', text=T(md['name']))
         col.separator()
         col.label(text=S.power_text(act), icon='LIGHT_SUN')
         col = lay.column(align=True)
@@ -1826,6 +2372,12 @@ class PS_PT_sel_position(Panel, bpy.types.Panel):
         _placement_body(self.layout, _rig_kind(ctx)[0])
 
 
+def _panel_cam(ctx):
+    """相机面板调哪一台：选中了某台相机就是它，否则是在用的那台。"""
+    r, k = _rig_kind(ctx)
+    return r if k == 'CAMERA' else S.camera_root(ctx.scene)
+
+
 # 5 ─ 相机：曝光三要素常驻，其余收起
 class PS_PT_camera(Panel, bpy.types.Panel):
     bl_idname = 'PS_PT_camera'
@@ -1835,7 +2387,7 @@ class PS_PT_camera(Panel, bpy.types.Panel):
     def draw(self, ctx):
         lay = self.layout
         sc = ctx.scene
-        r = S.camera_root(sc)
+        r = _panel_cam(ctx)
         if r is None:
             lay.operator('ps.add_camera', icon='ADD')
             return
@@ -1881,7 +2433,7 @@ class PS_PT_cam_more(Panel, bpy.types.Panel):
         return _cam_poll(ctx)
 
     def draw(self, ctx):
-        r = S.camera_root(ctx.scene)
+        r = _panel_cam(ctx)
         self.layout.prop(r.ps, 'wb', slider=True)
         _placement_body(self.layout, r)
 
@@ -1982,11 +2534,14 @@ class PS_PT_set(Panel, bpy.types.Panel):
         if s.room_on:
             lay.row(align=True).prop(s, 'room_size', expand=True)
             lay.prop(s, 'room_height', slider=False)
+            _w, _d = room.room_dims(sc)[:2]
+            lay.label(text='%s  %.2f × %.2f m' % (T('Floor'), _w, _d), icon='MOD_WIREFRAME')
             row = lay.row(align=True)
             row.template_icon_view(s, 'room_style', show_labels=True, scale=3.0, scale_popup=4.0)
             col = row.column(align=True)
             col.label(text=T(room.ROOM_STYLES[s.room_style]['name']))
             col.prop(s, 'room_ceiling', toggle=True)
+            col.prop(s, 'room_ceiling_hidden', toggle=True)
             sub = col.column(align=True)
             sub.active = s.room_ceiling
             sub.prop(s, 'room_skylight', toggle=True)
@@ -2042,6 +2597,7 @@ class PSPrefs(bpy.types.AddonPreferences):
         row = self.layout.row()
         row.prop(self, 'lang')
         row.label(text=T('Restart Blender to apply'))
+        self.layout.operator('ps.easy_prefs', icon='PREFERENCES')
 
 
 # ───────────── 点到灯的任何零件都选中整盏灯 ─────────────
@@ -2053,12 +2609,26 @@ def _on_active():
     try:
         ctx = bpy.context
         ob = ctx.view_layer.objects.active
-        if ob is None or not ob.get('ps_part'):
+        if ob is None:
             return
+        if not ob.get('ps_part'):
+            if ob.ps.kind == 'CAMERA' and ob.select_get():      # 点的是三脚架：机身、云台一起描边，看得出选中的是整套
+                for c in ob.children_recursive:
+                    if c.type == 'MESH' and not c.hide_select and not c.select_get():
+                        c.select_set(True)
+            return
+        if str(ob.get('ps_part', '')).startswith('wall_'):
+            return                                              # 墙：留在墙上，出挪墙手柄（gizmos.PS_GGT_room）
         root = S.find_root(ob)
         if root is None or root == ob:
             return
         root.select_set(True)
+        if root.ps.kind == 'CAMERA':
+            for c in root.children_recursive:
+                if c.type == 'MESH' and not c.hide_select:
+                    c.select_set(True)
+            if ob.type != 'MESH':
+                ob.select_set(False)
         ctx.view_layer.objects.active = root
     except Exception:
         pass
@@ -2071,9 +2641,12 @@ HINTS = {
     'CARD': [('MOUSE_LMB_DRAG', 'Teal arrows: orbit / distance'), ('MOUSE_LMB_DRAG', 'White arrows: pan / tilt'),
              ('MOUSE_LMB_DRAG', 'Purple arrow: height'), ('EVENT_SHIFT', 'Fine'), ('EVENT_G', 'Move'), ('MOUSE_RMB', 'More')],
     'CAMERA': [('MOUSE_LMB_DRAG', 'Teal arrows: orbit / distance'), ('MOUSE_LMB_DRAG', 'White arrows: pan / tilt'),
-               ('MOUSE_LMB_DRAG', 'Purple arrow: height'), ('EVENT_NDOF_BUTTON_MENU', 'Numpad 0: camera view')],
-    'WINDOW': [('MOUSE_LMB_DRAG', 'White arrows: width / height'), ('MOUSE_LMB_DRAG', 'Purple arrow: sill height'),
-               ('MOUSE_LMB_DRAG', 'Teal arrow: slide along the wall'), ('EVENT_X', 'Delete')],
+               ('MOUSE_LMB_DRAG', 'Purple arrow: height'), ('MOUSE_LMB_DRAG', 'Yellow arrows: focal length'),
+               ('MOUSE_LMB', 'Eye button: look through this camera')],
+    'VFLAT': [('MOUSE_LMB_DRAG', 'Pink arrows: fold'), ('MOUSE_LMB_DRAG', 'Teal arrows: orbit / distance'),
+              ('MOUSE_LMB_DRAG', 'White arrows: pan / tilt'), ('EVENT_SHIFT', 'Fine'), ('EVENT_G', 'Move'), ('MOUSE_RMB', 'More')],
+    'WINDOW': [('MOUSE_LMB_DRAG', 'Teal ← →: slide along the wall'), ('MOUSE_LMB_DRAG', 'Purple ↑ ↓: sill height'),
+               ('MOUSE_LMB_DRAG', 'White grips on the edges: width / height'), ('EVENT_SHIFT', 'Fine'), ('EVENT_X', 'Delete')],
     'STUDIO': [('MOUSE_LMB_DRAG', 'White arrows: width / height'), ('MOUSE_LMB_DRAG', 'Teal arrows: front-back / left-right'),
                ('EVENT_G', 'Move'), ('EVENT_R', 'Turn')],
     'SUBJECT': [('EVENT_G', 'Move'), ('EVENT_R', 'Turn'), ('MOUSE_RMB', 'Set as Subject')],
@@ -2109,6 +2682,8 @@ def refresh_hint():
         ws = ctx.workspace
         r = S.find_root(ctx.view_layer.objects.active)
         kind = r.ps.kind if r is not None else ''
+        if kind == 'CARD' and CARDS[r.ps.card]['geo'] == 'vflat':
+            kind = 'VFLAT'
         if kind in HINTS:
             if _hint_kind[0] != kind:
                 fn = _hint_fns.get(kind)
@@ -2150,10 +2725,35 @@ def _focus_timer():
     return None
 
 
+_obj_count = {}
+
+
+def _prune_later():
+    try:
+        for sc in bpy.data.scenes:
+            if S.locked():
+                return 0.2
+            if S.prune(sc):
+                S.redraw_views()
+            _obj_count[sc.name] = len(sc.objects)
+    except Exception as e:
+        print('photo_studio: prune', e)
+    return None
+
+
 @bpy.app.handlers.persistent
 def _on_depsgraph(scene, depsgraph=None):
-    """相机、主体或灯动了：0.25 秒后重新对焦到主体表面。"""
+    """相机、主体或灯动了：0.25 秒后重新对焦到主体表面。物体数量变了（删了东西）：看看有没有只删了半套的器材。"""
     import time
+    try:
+        n = len(scene.objects)
+        if _obj_count.get(scene.name) != n:
+            shrink = n < _obj_count.get(scene.name, n)
+            _obj_count[scene.name] = n
+            if shrink and not bpy.app.timers.is_registered(_prune_later):
+                bpy.app.timers.register(_prune_later, first_interval=0.05)
+    except Exception:
+        pass
     if depsgraph is not None:
         hit = False
         for u in depsgraph.updates:
@@ -2218,7 +2818,7 @@ def _fix_clip():
     try:
         for sc in bpy.data.scenes:
             for r in S.roots(sc, 'CAMERA'):
-                S.refresh_camera(r, sc, geometry=False)
+                S.refresh_camera(r, sc, geometry=S.part(r, 'neck') is None)     # 旧文件没有会跟着俯仰的云台：补上
     except Exception as e:
         print('photo_studio: clip', e)
     return None
@@ -2238,13 +2838,23 @@ def _split_floor():
                     root.select_set(True, view_layer=vl)
     except Exception as e:
         print('photo_studio: split floor', e)
+    try:                                          # 旧文件的墙点不中：改成可点（点中出挪墙手柄），但不能直接 G 拖走
+        for sc in bpy.data.scenes:
+            for o in sc.objects:
+                if str(o.get('ps_part', '')).startswith('wall_') and o.hide_select:
+                    o.hide_select = False
+                    o.lock_location = o.lock_rotation = o.lock_scale = (True, True, True)
+    except Exception as e:
+        print('photo_studio: walls selectable', e)
     return None
 
 
 @bpy.app.handlers.persistent
 def _on_load(*_):
     fix_asset_paths()
+    placement.subscribe()
     bpy.app.timers.register(_split_floor, first_interval=0.3)
+    bpy.app.timers.register(lambda: room.hide_top(bpy.context.scene), first_interval=0.4)
     bpy.app.timers.register(_fix_clip, first_interval=0.35)
     bpy.app.timers.register(_auto_layout, first_interval=0.6)
     subscribe()
@@ -2260,11 +2870,11 @@ def _on_load(*_):
         bpy.app.timers.register(_focus_timer, first_interval=0.6)
 
 
-CLASSES = (PSPrefs, PSObject, PSScene, PS_OT_add_light, PS_OT_add_card, PS_OT_add_camera, PS_OT_add_studio,
+CLASSES = (PSPrefs, PSObject, PSScene, PS_MT_cell, PS_OT_cell_menu, PS_OT_set_aspect, PS_OT_set_wb, PS_OT_easy_prefs, PS_PT_place, PS_OT_add_light, PS_OT_add_card, PS_OT_add_camera, PS_OT_cam_use, PS_OT_cam_step, PS_OT_add_studio,
            PS_OT_add_subject, PS_OT_preset, PS_OT_target, PS_OT_import, PS_OT_assets, PS_OT_select, PS_OT_delete, PS_OT_solo,
-           PS_OT_nudge, PS_OT_render, PS_OT_toggle, PS_OT_backdrop_remove, PS_OT_add_window, PS_OT_preview_mode, PS_OT_setup_save, PS_OT_setup_load, PS_OT_setup_delete, PS_OT_duplicate, PS_OT_aim_toggle, PS_OT_context_menu, PS_OT_set_subject, PS_OT_stop, PS_OT_aspect, PS_OT_test_shot, PS_OT_move, PS_OT_move_clear, PS_OT_render_video, PS_OT_setplan, PS_OT_cam_nav, PS_OT_view, gizmos.PS_GT_arc, gizmos.PS_GT_level, gizmos.PS_GT_rbtn, gizmos.PS_GGT_rig, gizmos.PS_GGT_rigbtn, gizmos.PS_GGT_window, gizmos.PS_GGT_backdrop, capture.PS_GT_hit, capture.PS_GGT_capture, PS_OT_demo, PS_MT_shapers, PS_MT_more, PS_PT_studio, PS_PT_setups, PS_PT_add, PS_PT_lights,
+           PS_OT_nudge, PS_OT_render, PS_OT_toggle, PS_OT_backdrop_remove, PS_OT_add_window, PS_OT_preview_mode, PS_OT_setup_save, PS_OT_setup_load, PS_OT_setup_delete, PS_OT_duplicate, PS_OT_swap, PS_OT_swap_menu, PS_OT_aim_toggle, PS_OT_context_menu, PS_OT_set_subject, PS_OT_stop, PS_OT_aspect, PS_MT_pick_lens, PS_MT_pick_body, PS_OT_cam_pick, PS_OT_test_shot, PS_OT_move, PS_OT_move_clear, PS_OT_render_video, PS_OT_setplan, PS_OT_cam_nav, PS_OT_view, gizmos.PS_GT_arc, gizmos.PS_GT_level, gizmos.PS_GT_slide, gizmos.PS_GT_rbtn, gizmos.PS_GGT_rig, gizmos.PS_GGT_rigbtn, gizmos.PS_GGT_window, gizmos.PS_GGT_room, gizmos.PS_GGT_backdrop, capture.PS_GT_hit, capture.PS_GGT_capture, PS_OT_demo, PS_MT_shapers, PS_MT_more, PS_MT_swap, PS_MT_swap_fx, PS_MT_swap_md, PS_MT_swap_cards, PS_MT_swap_fixtures, PS_PT_studio, PS_PT_setups, PS_PT_add, PS_PT_lights,
            PS_PT_selected, PS_PT_sel_shaping, PS_PT_sel_position, PS_PT_camera, PS_PT_cam_more, PS_PT_cam_framing,
-           PS_PT_cam_move, PS_PT_set)
+           PS_PT_cam_move, PS_PT_set) + SWAP_CAT_MENUS
 
 
 def register():
@@ -2280,6 +2890,7 @@ def register():
     overlay.register()
     gizmos.register()
     capture.register()
+    placement.register()
     for c in shoot.CLASSES:
         bpy.utils.register_class(c)
     bpy.types.VIEW3D_MT_object_context_menu.append(_context_menu)
@@ -2294,6 +2905,7 @@ def unregister():
     overlay.unregister()
     gizmos.unregister()
     capture.unregister()
+    placement.unregister()
     bpy.msgbus.clear_by_owner(_owner)
     if _on_load in bpy.app.handlers.load_post:
         bpy.app.handlers.load_post.remove(_on_load)

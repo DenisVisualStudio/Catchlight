@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "photo_studio"
-version = "0.1.0"
+version = "0.2.0"
 name = "Catchlight"
 tagline = "Virtual photo studio: real strobes, modifiers, rooms and cameras"
 maintainer = "Denis Visual"

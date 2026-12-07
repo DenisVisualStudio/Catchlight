@@ -116,8 +116,15 @@ def build(scene, path):
         ang = math.atan2(cy - y, cx - x)
         size = max(14.0, cd['w'] * k)
         fill = {'black': '#1c1c1e', 'white': '#fff', 'silver': '#d1d1d6', 'gold': '#e6c36a', 'mirror': '#bfe3ff'}.get(cd['mat'], '#fff')
-        sv.append('<g transform="translate(%.1f %.1f) rotate(%.1f)"><rect x="-2.5" y="%.1f" width="5" height="%.1f" fill="%s" stroke="#1c1c1e" stroke-width="1.2"/></g>' % (
-            x, y, math.degrees(ang), -size / 2, size, fill))
+        if cd['geo'] == 'vflat':            # V 板：按折角画成朝主体张开的 V 形
+            half = o.ps.fold / 2
+            dx, dy = size * math.cos(half), size * math.sin(half)
+            for wd, col in ((5.0, '#1c1c1e'), (2.6, fill)):
+                sv.append('<g transform="translate(%.1f %.1f) rotate(%.1f)"><polyline points="%.1f,%.1f 0,0 %.1f,%.1f" fill="none" stroke="%s" stroke-width="%.1f" stroke-linejoin="round" stroke-linecap="round"/></g>' % (
+                    x, y, math.degrees(ang), dx, -dy, dx, dy, col, wd))
+        else:
+            sv.append('<g transform="translate(%.1f %.1f) rotate(%.1f)"><rect x="-2.5" y="%.1f" width="5" height="%.1f" fill="%s" stroke="#1c1c1e" stroke-width="1.2"/></g>' % (
+                x, y, math.degrees(ang), -size / 2, size, fill))
         _, dist, az = S.polar(o)
         crow.append('<tr><td>%s</td><td>%.2f m · %+d°</td><td>↑ %.2f m</td></tr>' % (_e(T(cd['name'])), dist, round(math.degrees(az)), o.ps.height))
     sv.append('</svg>')

@@ -229,6 +229,7 @@ _cd('VFLAT_B', 'V-Flat Black 120×240', 'Flag', 'vflat', 1.2, 2.4, 'black', 1.2)
 _cd('CARD_W', 'White Card 50×70', 'Reflector', 'panel', 0.5, 0.7, 'white', 1.2)
 _cd('WHITE', 'White Board 100×200', 'Reflector', 'panel', 1.0, 2.0, 'white', 1.0)
 _cd('VFLAT_W', 'V-Flat White 120×240', 'Reflector', 'vflat', 1.2, 2.4, 'white', 1.2)
+_cd('VFLAT_S', 'V-Flat Silver 120×240', 'Reflector', 'vflat', 1.2, 2.4, 'silver', 1.2)
 _cd('REF_W', 'White Reflector 110', 'Reflector', 'disk', 1.1, 1.1, 'white', 1.3)
 _cd('REF_S', 'Silver Reflector 110', 'Reflector', 'disk', 1.1, 1.1, 'silver', 1.3)
 _cd('REF_G', 'Gold Reflector 110', 'Reflector', 'disk', 1.1, 1.1, 'gold', 1.3)
@@ -278,6 +279,39 @@ _cd('COOKIE', 'Cucoloris 60×90', 'Set', 'panel', 0.6, 0.9, 'cookie', 1.5, d=0.0
 _cd('COOKIE_BIG', 'Cucoloris 120×120', 'Set', 'panel', 1.2, 1.2, 'cookie', 1.6, d=0.012)
 
 CARD_CATS = ['Flag', 'Net', 'Reflector', 'Board', 'Diffusion', 'Glass', 'Set']
+
+
+# ───────── 就地替换型号时的“同类” ─────────
+def card_siblings(key):
+    """和这块板同类的其它板：同一种造型的排前面（V 板的黑 / 白 / 银），再是同一类别的。"""
+    cd = CARDS[key]
+    same_geo = [k for k, v in CARDS.items() if v['geo'] == cd['geo'] and cd['geo'] != 'panel']
+    return same_geo + [k for k, v in CARDS.items() if v['cat'] == cd['cat'] and k not in same_geo]
+
+
+SPECIAL_STYLES = {'socket': 'BULB', 'candle': 'FLAME', 'ring': 'RING'}     # 这几种灯只配自己的“附件”
+
+
+def fixture_siblings(key):
+    """同类灯头：闪光换闪光、常亮换常亮，同品牌排前面；灯泡 / 蜡烛 / 环闪只在自己那一类里换。"""
+    fx = FIXTURES[key]
+    if fx['style'] in SPECIAL_STYLES:
+        return [k for k, v in FIXTURES.items() if v['style'] == fx['style']]
+    ks = [k for k, v in FIXTURES.items() if v['kind'] == fx['kind'] and v['style'] not in SPECIAL_STYLES]
+    return [k for k in ks if FIXTURES[k]['brand'] == fx['brand']] + [k for k in ks if FIXTURES[k]['brand'] != fx['brand']]
+
+
+def modifiers_for(fixture):
+    """这个灯头能装的附件。"""
+    sp = SPECIAL_STYLES.get(FIXTURES[fixture]['style'])
+    if sp:
+        return [sp]
+    return [k for k in MODIFIERS if k not in SPECIAL_STYLES.values()]
+
+
+def modifier_siblings(key, fixture=None):
+    ok = modifiers_for(fixture) if fixture else list(MODIFIERS)
+    return [k for k in ok if MODIFIERS[k]['cat'] == MODIFIERS[key]['cat']]
 
 # ───────── 相机 ─────────
 BODIES = {

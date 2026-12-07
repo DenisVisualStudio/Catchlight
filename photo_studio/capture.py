@@ -58,6 +58,22 @@ def layout(region):
     return dict(bar=(x, y, w, h), cells=cells, meter=meter, shutter=shutter, u=u, cam_w=cam_w, cell=cell)
 
 
+def cam_rects(L):
+    """拍摄条最左一格：上行机身、下行镜头，各是一个点击区域（点一下弹出型号菜单）。"""
+    u = L['u']
+    x, y, w, h = L['bar']
+    cw = L['cam_w'] - 16 * u
+    return (x + 10 * u, y + h * 0.5, cw, h * 0.42), (x + 10 * u, y + 6 * u, cw, h * 0.44)
+
+
+def value_rect(L, key):
+    """某一格中间数值的点击区域（左右小箭头之间）。"""
+    u = L['u']
+    x, y, w, h = L['bar']
+    cx = dict(L['cells'])[key]
+    return (cx - 30 * u, y + 6 * u, 60 * u, h - 12 * u)
+
+
 def orient_rect(L):
     """画幅那一格中间（数值 + 小图标）的点击区域：点一下横拍 ↔ 竖拍。"""
     u = L['u']
@@ -227,6 +243,9 @@ def draw():
     _text(BODIES[p.body]['name'], x + 24 * u, y + h * 0.56, 15 * u, val, center=False)
     _text('%s  ·  %g mm' % (LENSES[p.lens]['name'].split(' ')[-1], p.focal), x + 24 * u, y + h * 0.25, 12.5 * u, lab,
           center=False)
+    for (rx, ry, rw, rh) in cam_rects(L):                 # ▾：机身 / 镜头可以点开换型号
+        tx, ty, k = rx + rw - 8 * u, ry + rh * 0.5, 4.2 * u
+        _fill([(tx - k, ty + k * 0.5), (tx + k, ty + k * 0.5), (tx, ty - k * 0.7)], (0.62, 0.62, 0.64, 1.0))
     # 画幅、快门、光圈、ISO、白平衡
     names = {'aspect': T('Aspect'), 'ss_sel': T('Shutter'), 'f_sel': T('Aperture'), 'iso_sel': 'ISO', 'wb': T('White Balance')}
     vals = {'aspect': S.aspect_label(p), 'ss_sel': ('1/%d' % p.shutter) if p.shutter > 1 else '1"', 'f_sel': 'f/%g' % round(p.fstop, 1),
@@ -456,6 +475,9 @@ class PS_GGT_capture(bpy.types.GizmoGroup):
     def setup(self, ctx):
         self.arrows = [self.gizmos.new('PS_GT_hit') for _ in range(2 * len(CELLS))]
         self.orient = self.gizmos.new('PS_GT_hit')
+        self.values = [self.gizmos.new('PS_GT_hit') for _ in CELLS[1:]]     # 每格中间的数值：点一下弹出完整列表
+        self.body_gz = self.gizmos.new('PS_GT_hit')
+        self.lens_gz = self.gizmos.new('PS_GT_hit')
         self.shut = self.gizmos.new('PS_GT_hit')
         self.tiles = [self.gizmos.new('PS_GT_hit') for _ in range(STRIP_N)]
 
@@ -469,7 +491,12 @@ class PS_GGT_capture(bpy.types.GizmoGroup):
                 gz.place(rect, 'ps.nudge', name=r.name if r else '', prop='wb', delta=100 * d)
             else:
                 gz.place(rect, 'ps.stop', prop=key, delta=d)
-        self.orient.place(orient_rect(L), 'ps.aspect', delta=0)
+        self.orient.place(orient_rect(L), 'ps.cell_menu', key='aspect')    # 2026-12-06 用户：点画幅要弹出全部比例竖排可选，不是只在 3:2 / 2:3 之间切
+        for gz, key in zip(self.values, CELLS[1:]):
+            gz.place(value_rect(L, key), 'ps.cell_menu', key=key)
+        rb, rl = cam_rects(L)
+        self.body_gz.place(rb, 'ps.cam_pick', what='body')
+        self.lens_gz.place(rl, 'ps.cam_pick', what='lens')
         sx, sy, sr = L['shutter']
         R = sr + 4 * L['u']
         self.shut.place((sx - R, sy - R, 2 * R, 2 * R), 'ps.shoot', circle=True)

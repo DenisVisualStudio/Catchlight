@@ -17,6 +17,7 @@
 - **Capture bar and render queue** — press the shutter and the frame renders in a background process while you keep lighting. Every shot stores its full setup so you can restore it later.
 - **Rooms** — 12 studio rooms with real windows, skylights, wall mouldings and an infinity cove. Ceiling height from 2.6 to 12 m. Sun position by city, date and time.
 - **Viewport handles** — drag a light around the subject, raise it, tilt it, change power, all from the 3D view.
+- **Set dressing** — props drop onto the surface below, handles sit at each product's centre, room walls can be dragged and the ceiling stays hidden. Move a device and its cables re-route themselves; one click adds a power strip under the desk with a single cable to the wall.
 - **Lighting diagram** — export a top-down plan with camera settings and gear list as a PDF.
 - **Eight languages** — English, 简体中文, 繁體中文, 日本語, 한국어, Deutsch, Français, Español.
 

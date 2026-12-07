@@ -1,9 +1,11 @@
 # 渲染器材缩略图到 photo_studio/thumbs/。改了附件/灯具/板的外形或增删了条目后重新跑：
-#   Blender -b --factory-startup -P 工具/生成缩略图.py [-- 只渲染的前缀，如 md_ ]
+#   Blender -b --factory-startup -P 工具/生成缩略图.py [-- 只渲染的前缀，如 md_ ；或单独一件，如 cd_VFLAT_S ]
 import bpy, sys, os, math
 here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, here)
 only = sys.argv[sys.argv.index('--') + 1] if '--' in sys.argv and len(sys.argv) > sys.argv.index('--') + 1 else ''
+one = only if len(only) > 3 else ''      # 也可以只渲染一件：-- cd_VFLAT_S
+only = only[:3]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 import sys as _s, os as _o; _s.path.insert(0, _o.path.join(_o.path.dirname(_o.path.dirname(_o.path.abspath(__file__))), '测试')); import psgpu; psgpu.enable()   # 不能叫 gpu：会和 Blender 自带的 gpu 模块重名
 import photo_studio
@@ -52,6 +54,8 @@ def dim(root):
 
 if not only or only == 'md_':
     for k, md in MODIFIERS.items():
+        if one and one != 'md_' + k:
+            continue
         S.clear(sc, ('LIGHT', 'CARD'))
         r = S.add_light(sc, 'AD600PRO', k, 'NONE', 0, 0.0, 1.5)
         r.location = (0, 0, 0)
@@ -62,6 +66,8 @@ if not only or only == 'md_':
         shoot('md_' + k, r, size, (0, -front * 0.5, 1.5))
 if not only or only == 'fx_':
     for k, fx in FIXTURES.items():
+        if one and one != 'fx_' + k:
+            continue
         S.clear(sc, ('LIGHT', 'CARD'))
         r = S.add_light(sc, k, 'STD', 'NONE', 0, 0.0, 1.5)
         r.location = (0, 0, 0)
@@ -70,6 +76,8 @@ if not only or only == 'fx_':
         shoot('fx_' + k, r, 0.42, (0, -0.05, 1.5), az=-50, el=14)
 if not only or only == 'cd_':
     for k, cdd in CARDS.items():
+        if one and one != 'cd_' + k:
+            continue
         S.clear(sc, ('LIGHT', 'CARD'))
         r = S.add_card(sc, k, 0, 0.0)
         r.location = (0, 0, 0)

@@ -1698,7 +1698,7 @@ def _configure_views():
     sp.lens = 80
     sp.shading.type = 'RENDERED'
     sp.overlay.show_overlays = False
-    sp.show_gizmo = True                 # 只为拍摄控制条的按钮；导航、变换等手柄全关，器材手柄在相机视角下不画
+    sp.show_gizmo = False                # 2026-12-07 用户：渲染预览 / 成片视角默认不开手柄和叠加层（要用拍摄条时自己点开 Gizmo）
     for k in ('show_gizmo_navigate', 'show_gizmo_tool', 'show_gizmo_object_translate', 'show_gizmo_object_rotate',
               'show_gizmo_object_scale', 'show_gizmo_empty_image', 'show_gizmo_empty_force_field', 'show_gizmo_light_size',
               'show_gizmo_light_look_at', 'show_gizmo_camera_lens', 'show_gizmo_camera_dof_distance'):

@@ -85,4 +85,34 @@ sc.ps.room_wall_n = 6.0
 ce = [o for o in sc.objects if o.get('ps_part') == 'ceiling']
 assert all(not o.visible_camera for o in ce), '挪墙重建后天花板也必须隐藏'
 print('天花板隐藏 OK')
+
+# 4. 父整套（书桌）挪把手时，挂在下面的子整套（桌上的充电座）不能被带走（2026-12-07：Belkin 被顶到半空 16 cm）
+dk = set_root('测试书桌', (3, 0, 0.3))
+box('测试书桌_桌面', (2.0, -0.4, 0.70), (4.0, 0.4, 0.745), dk)
+ch = set_root('测试充电座', (2.5, 0.0, 0.8))
+mw = ch.matrix_world.copy(); ch.parent = dk; ch.matrix_world = mw
+cp = box('测试充电座_底', (2.45, -0.05, 0.745), (2.55, 0.05, 0.85), ch)
+bpy.context.view_layer.update()
+before = cp.matrix_world.translation.copy()
+dk['ps_centered'] = False; ch['ps_centered'] = False
+placement.center_all(sc); bpy.context.view_layer.update()
+assert (cp.matrix_world.translation - before).length < 1e-5, '子整套被父整套带走了'
+c_ = (placement.robust_box(dk)[0] + placement.robust_box(dk)[1]) / 2
+assert abs(c_.x - 3.0) < 0.01, '书桌把手应在书桌自己的中心，不算桌上的东西'
+print('嵌套整套 OK')
+
+# 5. 地插：插线板的电源线要真的插进地插（线头到插头尾部）
+desk2 = set_root('测试书桌2', (6, 0, 0.3))
+box('测试书桌2_桌面', (5.0, -0.4, 0.70), (7.0, 0.4, 0.745), desk2)
+box('测试墙', (4.5, 0.9, 0), (7.5, 1.0, 2.5))
+bpy.context.view_layer.update()
+strip = cables.install_strip(sc, desk2, n=4, side=1.0)
+bpy.context.view_layer.update()
+fo = bpy.data.objects.get('地插_插头尾部'); cb = bpy.data.objects.get('线_插线板电源')
+assert fo and fo.get('ps_floor_outlet') and cb, '应建好地插和电源线'
+p = pts('线_插线板电源')
+assert (p[-1] - fo.matrix_world.translation).length < 1e-4, '线头要插到地插插头尾部'
+assert min(q.z for q in p) > -1e-4, '线不能穿到地面下面'
+assert bpy.data.objects.get('墙插座') is None, '不再用墙插座'
+print('地插 OK')
 print('ALL OK placement_cables')

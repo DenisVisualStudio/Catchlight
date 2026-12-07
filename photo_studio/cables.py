@@ -1,3 +1,4 @@
+import math
 # 自动走线（2026-12-06 用户：把声卡从增高架下面挪到上面，线不跟着走；希望放好后自动重新走线、走得合理）
 #   · 接口 = 设备里的空物体，带 ["ps_port"] = True，本地 +Z = 线从设备里出来的方向；接口跟着设备一起动，插头挂在接口上
 #   · 线 = 曲线物体，带 ["ps_cable"] = True、["ps_a"] / ["ps_b"] = 两头接口的名字（"FLOOR" = 垂到地上，比如电源线）、["ps_r"] 线半径
@@ -181,6 +182,84 @@ def _to_wall(sc, a, outlet, back, rc, name):
     return pts
 
 
+def _to_floor_outlet(sc, a, outlet, back, rc, name):
+    """插线板 → 地插（2026-12-07 用户：插座不一定在墙上，地上放一个地插，藏在右后方主机位看不到的地方；插头要真的插进去）：
+    从插线板端头出线 → 垂到地上靠墙那条线 → 沿地面走到地插 → 竖着进插头尾部"""
+    M = a.matrix_world
+    P0 = M.translation.copy(); d = (M.to_3x3() @ Vector((0, 0, 1))).normalized()
+    O = outlet.matrix_world.translation.copy()           # 插头尾部（线从这里竖直出来）
+    yw = O.y                                             # 地插靠墙，沿这条线走
+    P1 = P0 + d * 0.03
+    s = 1.0 if O.x > P0.x else -1.0
+    # 先贴着桌面底下（线卡固定）横着走到离地插 20 cm 的地方再垂下去：垂下来的那段藏在远处，不在桌子中间晃
+    xr = O.x - s * 0.20
+    run = []
+    if (xr - P1.x) * s > 0.08:
+        run = [Vector((P1.x + s * 0.05, P1.y, P1.z + 0.004)), Vector((xr, P1.y, P1.z + 0.004))]
+    H = run[-1] if run else P1
+    # 从桌下垂下来，一条顺滑的弧落到墙脚（不在地上兜圈）→ 沿墙脚到盒边 → 翻过 22 mm 盒沿 → 从侧面进插头尾部
+    Q1 = Vector((H.x + s * 0.04, H.y + (yw - H.y) * 0.25, H.z - 0.18))
+    Fo = Vector((O.x - s * 0.10, yw, rc))
+    Q2 = Vector((Fo.x - s * 0.06, H.y + (yw - H.y) * 0.85, rc + 0.06))
+    if (Fo.x - Q1.x) * s > 0.35:          # 离得远：中间沿墙脚走一段
+        mid = _wiggle([Vector((Q1.x + s * 0.12, yw, rc)), Vector((Fo.x - s * 0.12, yw, rc))], name)
+        Q2 = None
+    else:
+        mid = []
+    over = Vector((O.x - s * 0.066, yw, 0.030))
+    side = Vector((O.x - s * 0.030, O.y, O.z + 0.004))
+    pts = [P0, P1] + run + [Q1] + mid + ([Q2] if Q2 else []) + [Fo, over, side, O]
+    out = [pts[0]]
+    for p in pts[1:]:
+        if (p - out[-1]).length > 0.004:
+            out.append(p)
+    out[-1] = O
+    return out
+
+
+def floor_outlet(col, O, back, name='地插'):
+    """明装翻盖式地插盒（120 × 120 × 22 mm 拉丝不锈钢，放在地面上；地面不开洞），盖子翻开竖着，里面插着一个白色插头。
+    返回（根，接口）：接口在插头尾部，+Z 朝上。"""
+    old = bpy.data.objects.get(name)
+    if old:
+        for o in [old] + list(old.children_recursive):
+            bpy.data.objects.remove(o, do_unlink=True)
+    steel = bpy.data.materials.get('地插_拉丝不锈钢') or bpy.data.materials.new('地插_拉丝不锈钢')
+    steel.use_nodes = True
+    b = steel.node_tree.nodes.get('Principled BSDF')
+    b.inputs['Base Color'].default_value = (0.62, 0.62, 0.60, 1); b.inputs['Metallic'].default_value = 1.0
+    b.inputs['Roughness'].default_value = 0.28
+    try:
+        b.inputs['Anisotropic'].default_value = 0.6
+    except Exception:
+        pass
+    root = bpy.data.objects.new(name, None); col.objects.link(root); root['整套'] = True
+    root.empty_display_size = 0.03
+    yaw = math.atan2(-back.x, back.y)                      # 盖子铰链在靠墙那边
+    root.matrix_world = Matrix.Translation((O.x, O.y, 0.0)) @ Matrix.Rotation(yaw, 4, 'Z')
+    def part(nm, me, m, M):
+        o = bpy.data.objects.new(nm, me); col.objects.link(o); o.parent = root; o.matrix_basis = M
+        o.data.materials.append(m); return o
+    # 盒体：四面围框（中间是开口），高 22 mm
+    for i, (sx, sy, x, y) in enumerate(((0.12, 0.016, 0, 0.052), (0.12, 0.016, 0, -0.052), (0.016, 0.088, 0.052, 0), (0.016, 0.088, -0.052, 0))):
+        part('地插_面板边框', _boxmesh('地插边框', sx, sy, 0.022, 0.0015), steel, Matrix.Translation((x, y, 0.011)))
+    # 开口里：深灰内腔底 + 白色插座面
+    part('地插_内腔', _boxmesh('地插内腔', 0.088, 0.088, 0.003, 0.0005), _plastic('地插_内腔深灰', (0.06, 0.06, 0.06), 0.6), Matrix.Translation((0, 0, 0.0015)))
+    part('地插_插座面', _boxmesh('地插插座面', 0.07, 0.07, 0.004, 0.002), _plastic('地插_插座白', (0.85, 0.85, 0.83), 0.35), Matrix.Translation((0, 0, 0.005)))
+    # 盖子：铰链在靠墙边，翻开 100°（竖着略往后仰），盖面嵌一块和地面同色的面板
+    hinge = Matrix.Translation((0, 0.044, 0.022)) @ Matrix.Rotation(math.radians(-100), 4, 'X')
+    part('地插_盖子', _boxmesh('地插盖', 0.086, 0.086, 0.006, 0.0015), steel, hinge @ Matrix.Translation((0, -0.043, 0.003)))
+    # 插头：插在插座面上，线从尾部竖着出来
+    plug = part('地插_插头', _boxmesh('地插插头', 0.036, 0.042, 0.037, 0.005), _plastic('插头_白', (0.82, 0.82, 0.8)), Matrix.Translation((0, -0.01, 0.0255)))
+    plug['ps_plug'] = True
+    tail = part('地插_插头尾套', _boxmesh('插头尾套', 0.012, 0.014, 0.012, 0.004), _plastic('插头_白', (0.82, 0.82, 0.8)), Matrix.Translation((0, -0.01, 0.047)))
+    port = bpy.data.objects.new(name + '_插头尾部', None); port.empty_display_size = 0.01
+    col.objects.link(port); port.parent = root
+    port.matrix_basis = Matrix.Translation((0, -0.01, 0.047))
+    port['ps_port'] = True; port['ps_floor_outlet'] = True
+    return root, port
+
+
 def route(sc, cab):
     ports = [bpy.data.objects.get(cab.get('ps_a', '')), cab.get('ps_b', '')]
     a = ports[0]
@@ -191,6 +270,8 @@ def route(sc, cab):
     back = back_dir(sc)
     dg = bpy.context.evaluated_depsgraph_get()
     skip = _skip_names(sc)
+    if b != FLOOR and b.get('ps_floor_outlet'):
+        _write(cab, _to_floor_outlet(sc, a, b, back, rc, cab.name)); return True
     if b != FLOOR and b.get('ps_outlet'):
         _write(cab, _wiggle(_to_wall(sc, a, b, back, rc, cab.name), cab.name)); return True
     A, SA, za = _side(sc, dg, a, back, rc, skip)
@@ -398,19 +479,18 @@ def install_strip(sc, desk, n=6, side=-1.0):
     col.objects.link(outp); outp.parent = strip
     outp.matrix_basis = Matrix.Translation((side * W / 2, 0, 0)) @ Matrix.Rotation(side * 1.5707963, 4, 'Y')
     outp['ps_port'] = True
-    # 墙上插座：沿“后方”打水平射线找到后墙，再往旁边挪
-    wh = sc.ray_cast(dg, Vector((P.x, P.y, 0.3)), back)
-    wy = wh[1].y if wh[0] else yb + back.y * 0.6
-    O = Vector((cx + side * (hi.x - lo.x) / 2 + side * 0.35, wy - back.y * 0.004, 0.30))
-    plate = bpy.data.objects.new('墙插座', _boxmesh('墙插座面板', 0.07, 0.008, 0.115, 0.003)); col.objects.link(plate)
-    plate.data.materials.append(_plastic('墙插座_白', (0.85, 0.85, 0.83), 0.35))
-    plate.matrix_world = Matrix.Translation(O)
-    op = bpy.data.objects.new('墙插座_插孔', None); op.empty_display_size = 0.01; col.objects.link(op)
-    op.parent = plate
-    op.matrix_basis = Matrix.Translation((0, -back.y * 0.006, 0.02)) @ Matrix.Rotation(-back.y * 1.5707963, 4, 'X')   # +Z 朝房间里
-    op['ps_port'] = True; op['ps_outlet'] = True
+    # 地插：插线板那一侧再往外 18 cm、靠墙的地面上（插线板装在右边时，主机位被椅子 / 桌面挡住）
+    wh = sc.ray_cast(dg, Vector((P.x, P.y, 0.05)), back)
+    wy = wh[1].y if wh[0] else yb + back.y * 0.3
+    O = Vector((P.x + side * (W / 2 + 0.18), wy - back.y * 0.09, 0.0))
+    for nm in ('墙插座', '地插'):
+        old = bpy.data.objects.get(nm)
+        if old:
+            for o in [old] + list(old.children_recursive):
+                bpy.data.objects.remove(o, do_unlink=True)
+    plate, op = floor_outlet(col, O, back)
     strip['ps_outlet_plate'] = plate.name
-    # 插线板 → 墙插座的那根线
+    # 插线板 → 地插的那根线
     cu = bpy.data.curves.new('线_插线板电源', 'CURVE'); cu.dimensions = '3D'
     cu.bevel_depth = 0.0035; cu.bevel_resolution = 6; cu.resolution_u = 24; cu.use_fill_caps = True
     cab = bpy.data.objects.new('线_插线板电源', cu); col.objects.link(cab)

@@ -52,7 +52,8 @@ def set_root(ob):
 # ───────────── 1b. 产品中心（2026-12-06 用户：选中一个产品，手柄中心为什么不在产品中心？以后默认不要出现）─────────────
 def robust_box(r):
     """整套零件的包围盒；去掉尺寸离谱的零件（模型里常有一块巨大的隐形底板 / 阴影片）"""
-    parts = _parts(r)
+    # 只量这一套自己的零件：挂在它下面的别的整套（桌上的充电座、台灯……）不算（2026-12-07：书桌把手被算到充电座中心）
+    parts = [o for o in _parts(r) if set_root(o) is r] or _parts(r)
     if not parts:
         return None
     sizes = sorted(max(o.dimensions) for o in parts)
@@ -79,7 +80,8 @@ def center_root(r):
     bpy.context.view_layer.update()
     for k in kids:
         mw, old = keep[k.name]
-        k.matrix_world = mw
+        # 子物体：直接按父级的新矩阵换算 basis，不依赖 matrix_world 的延迟更新（2026-12-07：桌上的充电座被带着飞到半空）
+        k.matrix_basis = (M @ k.matrix_parent_inverse).inverted() @ mw
         rest = k.get('ps_rest')
         if rest is not None and len(rest) >= 3:
             d = k.location - old
